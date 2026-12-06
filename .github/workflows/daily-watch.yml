@@ -102,11 +102,13 @@ jobs:
 
           EXISTING_PR=$(gh pr list --head watch/daily --base main --state open --json number --jq '.[0].number // empty')
           if [ -z "$EXISTING_PR" ]; then
-            gh pr create \
+            if ! gh pr create \
               --base main \
               --head watch/daily \
               --title "chore(watch): daily PQC candidate inbox update" \
-              --body "Automated daily watch update of \`queue/inbox.jsonl\`, \`queue/seen.json\`, and \`queue/ralph_state.json\`."
+              --body "Automated daily watch update of \`queue/inbox.jsonl\`, \`queue/seen.json\`, and \`queue/ralph_state.json\`."; then
+              echo "::warning::Branch watch/daily pushed, but GitHub Actions is not permitted to create PRs in repo settings. Open PR manually: https://github.com/opnsrcntrbtr/post-quantum-cryptography-curated-kb/pull/new/watch/daily"
+            fi
           else
             gh pr edit "$EXISTING_PR" \
               --body "Updated automated daily watch queue (\`queue/inbox.jsonl\`, \`queue/seen.json\`, \`queue/ralph_state.json\`)."
