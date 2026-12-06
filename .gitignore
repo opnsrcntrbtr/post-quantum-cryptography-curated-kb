@@ -1,0 +1,33 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.ruff_cache/
+.pytest_cache/
+.basedpyright/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local SQLite & compiled artifacts (distributed via GitHub Releases)
+*.sqlite
+*.sqlite.gz
+*.db
+
+# Runtime locks & secrets
+queue/.ralph.lock
+.env
+.env.*
+!.env.example
+
+# JS / Tauri desktop app (Phase 5)
+node_modules/
+target/
+
+# OS
+.DS_Store
