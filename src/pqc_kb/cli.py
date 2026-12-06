@@ -7,7 +7,9 @@ import typer
 from pydantic import ValidationError
 
 from pqc_kb.loader import load_ralph_state, load_source_registry, validate_repo
+from pqc_kb.locking import LockAcquisitionError
 from pqc_kb.schemas import EntryDomain, OnDemandRunConfig, RunMode
+from pqc_kb.watch.runner import run_watch
 
 app = typer.Typer(
     name="pqc-kb",
@@ -112,8 +114,16 @@ def run(
         bool,
         typer.Option("--dry-run/--no-dry-run", help="Preview execution plan without mutations."),
     ] = False,
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory."),
+    ] = Path("."),
+    json_out: Annotated[
+        Path | None,
+        typer.Option("--json-out", help="Optional path to write structured JSON run report."),
+    ] = None,
 ) -> None:
-    """Validate and preview an on-demand watch, curate, or audit run."""
+    """Execute or preview an on-demand watch, curate, or audit run."""
     try:
         config = OnDemandRunConfig(
             mode=cast(RunMode, mode),
@@ -144,6 +154,29 @@ def run(
     typer.echo(f"  max_items: {config.max_items}")
     typer.echo(f"  publish: {config.publish}")
     typer.echo(f"  dry_run: {config.dry_run}")
+
+    if config.mode == "watch":
+        try:
+            report = run_watch(root, config)
+        except LockAcquisitionError as exc:
+            typer.echo(f"Lock error: {exc}", err=True)
+            raise typer.Exit(code=3) from exc
+
+        typer.echo(
+            f"Watch complete: sources_polled={report.sources_polled}, "
+            f"candidates_found={report.candidates_found}, "
+            f"new_items={len(report.new_items)}, "
+            f"urgent_items={len(report.urgent_items)}, "
+            f"skipped_duplicates={report.skipped_duplicates}, "
+            f"errors={len(report.errors)}"
+        )
+        for err in report.errors:
+            typer.echo(f"WARNING: {err}", err=True)
+        if json_out is not None:
+            json_out.parent.mkdir(parents=True, exist_ok=True)
+            json_out.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        return
+
     typer.echo(
-        "  status: stubbed (Phase 2/3 watch, curation, and audit execution hooks not yet wired)"
+        "  status: stubbed (Phase 3 curation and audit execution hooks not yet wired)"
     )

@@ -1,0 +1,128 @@
+name: Daily PQC Watch
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      source_id:
+        description: "Optional source ID from sources/registry.yaml"
+        required: false
+        type: string
+      url:
+        description: "Optional direct URL for ad-hoc watch ingestion"
+        required: false
+        type: string
+      domain:
+        description: "Optional domain filter (standards, algorithms, implementations, vulnerabilities, compliance, migration)"
+        required: false
+        type: string
+      max_items:
+        description: "Maximum new items to enqueue (1-100)"
+        required: false
+        default: "25"
+        type: string
+      dry_run:
+        description: "Preview without mutating queue or creating PR/issues"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: pqc-kb-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python and dependencies
+        run: uv sync --frozen
+
+      - name: Run PQC watch pipeline
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME || 'pqc-kb-artifacts' }}
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ARGS=(--max-items "${{ inputs.max_items || '25' }}" --json-out /tmp/watch-report.json)
+          if [ -n "${{ inputs.source_id }}" ]; then
+            ARGS+=(--source "${{ inputs.source_id }}")
+          fi
+          if [ -n "${{ inputs.url }}" ]; then
+            ARGS+=(--url "${{ inputs.url }}")
+          fi
+          if [ -n "${{ inputs.domain }}" ]; then
+            ARGS+=(--domain "${{ inputs.domain }}")
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          uv run pqc-kb run watch "${ARGS[@]}"
+
+      - name: Check for queue changes
+        id: changes
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "dirty=false" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet -- queue/inbox.jsonl queue/seen.json queue/ralph_state.json; then
+            echo "dirty=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "dirty=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and open/update watch PR
+        if: steps.changes.outputs.dirty == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "pqc-kb-bot"
+          git config user.email "pqc-kb-bot@users.noreply.github.com"
+          git checkout -B watch/daily
+          git add queue/inbox.jsonl queue/seen.json queue/ralph_state.json
+          git commit -m "chore(watch): enqueue newly discovered PQC candidates"
+          git push --force-with-lease origin watch/daily
+
+          EXISTING_PR=$(gh pr list --head watch/daily --base main --state open --json number --jq '.[0].number // empty')
+          if [ -z "$EXISTING_PR" ]; then
+            gh pr create \
+              --base main \
+              --head watch/daily \
+              --title "chore(watch): daily PQC candidate inbox update" \
+              --body "Automated daily watch update of \`queue/inbox.jsonl\`, \`queue/seen.json\`, and \`queue/ralph_state.json\`."
+          else
+            gh pr edit "$EXISTING_PR" \
+              --body "Updated automated daily watch queue (\`queue/inbox.jsonl\`, \`queue/seen.json\`, \`queue/ralph_state.json\`)."
+          fi
+
+      - name: Open urgent-curation issue on T1 or Critical CVE discoveries
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          URGENT_COUNT=$(python3 -c "import json; d=json.load(open('/tmp/watch-report.json')); print(len(d.get('urgent_items', [])))")
+          if [ "$URGENT_COUNT" -gt 0 ]; then
+            gh label create urgent-curation --color B60205 --description "T1 standard change or Critical PQC CVE requiring curation" --force || true
+            BODY=$(python3 -c "import json; d=json.load(open('/tmp/watch-report.json')); lines=['Urgent PQC items detected by watch:','']; lines.extend(f'- **{x[\"tier\"]}** [{x[\"title\"]}]({x[\"url\"]}) (\`{x[\"id\"]}\`)' for x in d['urgent_items']); print('\n'.join(lines))")
+            gh issue create \
+              --title "Urgent PQC curation required (${URGENT_COUNT} item(s))" \
+              --label urgent-curation \
+              --body "$BODY"
+          fi
