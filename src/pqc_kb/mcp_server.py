@@ -13,6 +13,7 @@ from pqc_kb.cbom import ComplianceProfile, analyze_cbom_dict
 from pqc_kb.ralph.audit import run_audit
 from pqc_kb.retrieval.engine import RetrievalEngine, sync_from_github_release
 from pqc_kb.schemas import CredibilityTier, EntryDomain, OnDemandRunConfig
+from pqc_kb.verify.manifest import verify_kb_manifest
 from pqc_kb.watch.runner import run_watch
 
 mcp = MCPServer("pqc-kb")
@@ -170,6 +171,12 @@ def analyze_cbom(
         root=_resolve_root(),
         profile=parsed_profile,
     ).model_dump()
+
+
+@mcp.tool()
+def verify_kb_integrity() -> dict[str, object]:
+    """Verify KB, config, and source registry files against `kb/manifest.json`."""
+    return verify_kb_manifest(_resolve_root()).model_dump()
 
 
 def main() -> None:

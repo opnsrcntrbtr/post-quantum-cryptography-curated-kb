@@ -7,6 +7,7 @@ import pytest
 from typer.testing import CliRunner
 
 from pqc_kb.cli import app
+from pqc_kb.ralph.audit import AuditReport
 from pqc_kb.ralph.curate import CurateReport
 from pqc_kb.retrieval.engine import SyncResult
 from pqc_kb.schemas import OnDemandRunConfig
@@ -251,3 +252,46 @@ def test_cli_cbom_analyze_invalid_profile_or_missing_file(tmp_path: Path) -> Non
         ["cbom", "analyze", str(missing), "--root", str(REPO_ROOT)],
     )
     assert missing_file.exit_code == 2
+
+
+def test_cli_run_audit_includes_divergences(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_run_audit(root: Path, config: OnDemandRunConfig) -> AuditReport:
+        assert root == REPO_ROOT
+        assert config.mode == "audit"
+        return AuditReport(
+            dry_run=True,
+            entries_checked=2,
+            stale_entries=[],
+            contradictions=[],
+            divergences=[],
+            unverified_claim_ids=[],
+        )
+
+    monkeypatch.setattr("pqc_kb.cli.run_audit", fake_run_audit)
+    result = runner.invoke(app, ["run", "audit", "--dry-run", "--root", str(REPO_ROOT)])
+    assert result.exit_code == 0, result.output
+    assert "divergences=0" in result.output
+
+
+def test_cli_manifest_build_and_verify(tmp_path: Path) -> None:
+    (tmp_path / "kb" / "entries" / "standards").mkdir(parents=True)
+    (tmp_path / "kb" / "entries" / "standards" / "fips.md").write_text("# FIPS\n", encoding="utf-8")
+
+    missing_res = runner.invoke(app, ["manifest", "verify", "--root", str(tmp_path)])
+    assert missing_res.exit_code == 1
+    assert "FAILED" in missing_res.output
+
+    build_res = runner.invoke(app, ["manifest", "build", "--root", str(tmp_path)])
+    assert build_res.exit_code == 0, build_res.output
+    assert "Manifest written:" in build_res.output
+    assert (tmp_path / "kb" / "manifest.json").is_file()
+
+    verify_res = runner.invoke(app, ["manifest", "verify", "--root", str(tmp_path)])
+    assert verify_res.exit_code == 0, verify_res.output
+    assert "PASSED" in verify_res.output
+
+    # Tamper with file and ensure exit code 1
+    (tmp_path / "kb" / "entries" / "standards" / "fips.md").write_text("tamper\n", encoding="utf-8")
+    tamper_res = runner.invoke(app, ["manifest", "verify", "--root", str(tmp_path)])
+    assert tamper_res.exit_code == 1
+    assert "FAILED" in tamper_res.output

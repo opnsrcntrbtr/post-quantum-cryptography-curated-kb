@@ -36,6 +36,7 @@ from pqc_kb.schemas import (
     GraphDocument,
     GraphEdge,
 )
+from pqc_kb.verify.manifest import KBManifest, build_kb_manifest, verify_kb_manifest
 
 app = FastAPI(title="PQC Curated Knowledge Base API", version="0.2.0")
 
@@ -226,6 +227,28 @@ def analyze_cbom_endpoint(request: CBOMAnalyzeRequest) -> CBOMAnalysisReport:
         root=get_repo_root(),
         profile=request.profile,
     )
+
+
+@app.get("/api/manifest")
+def get_manifest() -> dict[str, object]:
+    """Return the KB cryptographic manifest and its verification status."""
+    root = get_repo_root()
+    manifest_path = root / "kb" / "manifest.json"
+    verification = verify_kb_manifest(root)
+
+    manifest: KBManifest
+    if manifest_path.is_file():
+        try:
+            manifest = KBManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            manifest = build_kb_manifest(root)
+    else:
+        manifest = build_kb_manifest(root)
+
+    return {
+        "manifest": manifest.model_dump(),
+        "verification": verification.model_dump(),
+    }
 
 
 _EXPLORER_HTML = """<!DOCTYPE html>

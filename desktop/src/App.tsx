@@ -13,7 +13,9 @@ import {
 } from "./lib/tauri";
 import {
   ALLOWLISTED_CONFIG_PATHS,
+  COMPLIANCE_PROFILES,
   type AllowlistedConfigPath,
+  type ComplianceProfile,
   type KeychainEntryStatus,
   type LaunchdCadence,
   type PqcAction,
@@ -60,6 +62,9 @@ export function App() {
   const [syncRepo, setSyncRepo] = useState<string>(
     "opnsrcntrbtr/post-quantum-cryptography-curated-kb",
   );
+  const [cbomPath, setCbomPath] = useState<string>("cbom.json");
+  const [cbomProfile, setCbomProfile] =
+    useState<ComplianceProfile>("nist_ir_8547");
   const [running, setRunning] = useState<boolean>(false);
   const [logs, setLogs] = useState<string[]>([]);
 
@@ -173,17 +178,11 @@ export function App() {
     setLogs((prev) => [...prev, line]);
   }
 
-  async function handleRunCommand() {
-    if (action === "curate" && publish && !publishConfirmed) {
-      appendLog(
-        "[blocked] Direct --publish requires checking the publish confirmation toggle.",
-      );
-      return;
-    }
+  async function executePqcArgs(args: string[]) {
     setRunning(true);
-    appendLog(`$ uv run pqc-kb ${commandArgs.join(" ")}`);
+    appendLog(`$ uv run pqc-kb ${args.join(" ")}`);
     try {
-      const result = await runPqcCommand(repoRoot, commandArgs);
+      const result = await runPqcCommand(repoRoot, args);
       if (result.stdout.trim()) {
         appendLog(result.stdout.trim());
       }
@@ -198,6 +197,35 @@ export function App() {
     } finally {
       setRunning(false);
     }
+  }
+
+  async function handleRunCommand() {
+    if (action === "curate" && publish && !publishConfirmed) {
+      appendLog(
+        "[blocked] Direct --publish requires checking the publish confirmation toggle.",
+      );
+      return;
+    }
+    await executePqcArgs(commandArgs);
+  }
+
+  async function handleAnalyzeCbom() {
+    const trimmed = cbomPath.trim();
+    if (!trimmed) {
+      appendLog("[blocked] CBOM JSON path is required.");
+      return;
+    }
+    const args = buildPqcCommandArgs({
+      action: "cbom-analyze",
+      cbomPath: trimmed,
+      profile: cbomProfile,
+    });
+    await executePqcArgs(args);
+  }
+
+  async function handleVerifyManifest() {
+    const args = buildPqcCommandArgs({ action: "manifest-verify" });
+    await executePqcArgs(args);
   }
 
   async function handleTriggerWorkflow(workflow: WorkflowName) {
@@ -495,6 +523,56 @@ export function App() {
                 }
               >
                 Dispatch release-and-backup.yml
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={running}
+                onClick={() => void handleVerifyManifest()}
+              >
+                Verify Manifest
+              </button>
+            </div>
+          </div>
+
+          <div className="panel">
+            <h2>CBOM Analyzer</h2>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="cbom-path-input">CBOM JSON Path</label>
+                <input
+                  id="cbom-path-input"
+                  type="text"
+                  placeholder="e.g. cbom.json"
+                  value={cbomPath}
+                  onChange={(e) => setCbomPath(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="cbom-profile-select">Compliance Profile</label>
+                <select
+                  id="cbom-profile-select"
+                  value={cbomProfile}
+                  onChange={(e) =>
+                    setCbomProfile(e.target.value as ComplianceProfile)
+                  }
+                >
+                  {COMPLIANCE_PROFILES.map((profile) => (
+                    <option key={profile} value={profile}>
+                      {profile}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn"
+                disabled={running}
+                onClick={() => void handleAnalyzeCbom()}
+              >
+                Analyze CBOM
               </button>
             </div>
           </div>

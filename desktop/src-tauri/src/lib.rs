@@ -8,12 +8,13 @@ use std::thread;
 use tauri::Emitter;
 
 const ALLOWED_SUBCOMMANDS: &[&str] = &[
-    "validate", "info", "run", "index", "query", "verify", "lineage", "sync",
+    "validate", "info", "run", "index", "query", "verify", "lineage", "sync", "cbom", "manifest",
 ];
 
 const ALLOWED_CONFIG_PATHS: &[&str] = &[
     "config/credibility.yaml",
     "config/retrieval.yaml",
+    "config/cbom_rules.yaml",
     "sources/registry.yaml",
 ];
 
@@ -419,13 +420,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn config_allowlist_accepts_only_three_yaml_files() {
+    fn config_allowlist_accepts_only_approved_yaml_files() {
         assert!(validate_config_rel_path("config/credibility.yaml").is_ok());
         assert!(validate_config_rel_path("config/retrieval.yaml").is_ok());
+        assert!(validate_config_rel_path("config/cbom_rules.yaml").is_ok());
         assert!(validate_config_rel_path("sources/registry.yaml").is_ok());
         assert!(validate_config_rel_path(".env").is_err());
         assert!(validate_config_rel_path("../.env").is_err());
         assert!(validate_config_rel_path("kb/claims.jsonl").is_err());
+    }
+
+    #[test]
+    fn subcommand_allowlist_includes_cbom_and_manifest() {
+        assert!(ALLOWED_SUBCOMMANDS.contains(&"cbom"));
+        assert!(ALLOWED_SUBCOMMANDS.contains(&"manifest"));
+        assert!(!ALLOWED_SUBCOMMANDS.contains(&"rm"));
     }
 
     #[test]

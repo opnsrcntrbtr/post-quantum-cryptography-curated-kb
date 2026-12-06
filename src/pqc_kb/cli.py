@@ -17,6 +17,7 @@ from pqc_kb.ralph.audit import run_audit
 from pqc_kb.ralph.curate import run_curate
 from pqc_kb.retrieval.engine import RetrievalEngine, sync_from_github_release
 from pqc_kb.schemas import CredibilityTier, EntryDomain, OnDemandRunConfig, RunMode
+from pqc_kb.verify.manifest import verify_kb_manifest, write_kb_manifest
 from pqc_kb.watch.runner import run_watch
 
 app = typer.Typer(
@@ -37,6 +38,13 @@ cbom_app = typer.Typer(
     no_args_is_help=True,
 )
 app.add_typer(cbom_app, name="cbom")
+
+manifest_app = typer.Typer(
+    name="manifest",
+    help="Build and verify cryptographic KB integrity manifest.",
+    no_args_is_help=True,
+)
+app.add_typer(manifest_app, name="manifest")
 
 _VALID_CBOM_PROFILES: tuple[str, ...] = get_args(ComplianceProfile)
 
@@ -240,6 +248,7 @@ def run(
         f"Audit complete: entries_checked={audit_report.entries_checked}, "
         f"stale={len(audit_report.stale_entries)}, "
         f"contradictions={len(audit_report.contradictions)}, "
+        f"divergences={len(audit_report.divergences)}, "
         f"unverified_claims={len(audit_report.unverified_claim_ids)}"
     )
     if json_out is not None:
@@ -494,3 +503,42 @@ def cbom_analyze(
     if json_out is not None:
         json_out.parent.mkdir(parents=True, exist_ok=True)
         json_out.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+
+@manifest_app.command("build")
+def manifest_build(
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory."),
+    ] = Path("."),
+) -> None:
+    """Build and write `kb/manifest.json` with deterministic SHA-256 hashes."""
+    manifest = write_kb_manifest(root)
+    typer.echo(
+        f"Manifest written: path={root / 'kb' / 'manifest.json'}, "
+        f"files={manifest.file_count}, root_sha256={manifest.root_sha256}"
+    )
+
+
+@manifest_app.command("verify")
+def manifest_verify(
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory."),
+    ] = Path("."),
+) -> None:
+    """Verify repository KB, config, and source registry files against `kb/manifest.json`."""
+    result = verify_kb_manifest(root)
+    typer.echo(
+        f"Manifest verification {'PASSED' if result.ok else 'FAILED'}: "
+        f"expected={result.expected_root_sha256 or 'none'}, "
+        f"actual={result.actual_root_sha256}"
+    )
+    if result.mismatched_files:
+        typer.echo(f"MISMATCHED: {', '.join(result.mismatched_files)}", err=True)
+    if result.missing_files:
+        typer.echo(f"MISSING: {', '.join(result.missing_files)}", err=True)
+    if result.extra_files:
+        typer.echo(f"EXTRA: {', '.join(result.extra_files)}", err=True)
+    if not result.ok:
+        raise typer.Exit(code=1)

@@ -1,10 +1,20 @@
 export const ALLOWLISTED_CONFIG_PATHS = [
   "config/credibility.yaml",
   "config/retrieval.yaml",
+  "config/cbom_rules.yaml",
   "sources/registry.yaml",
 ] as const;
 
 export type AllowlistedConfigPath = (typeof ALLOWLISTED_CONFIG_PATHS)[number];
+
+export const COMPLIANCE_PROFILES = [
+  "nist_ir_8547",
+  "nsa_cnsa_2_0",
+  "eu_bsi_hybrid",
+  "in_rbi_readiness",
+] as const;
+
+export type ComplianceProfile = (typeof COMPLIANCE_PROFILES)[number];
 
 export interface RepoStatus {
   repo_root: string;
@@ -42,7 +52,9 @@ export type PqcAction =
   | "index-build"
   | "sync"
   | "validate"
-  | "info";
+  | "info"
+  | "cbom-analyze"
+  | "manifest-verify";
 
 export interface RunArgsInput {
   action: PqcAction;
@@ -57,6 +69,8 @@ export interface RunArgsInput {
   noEmbeddings?: boolean;
   dest?: string;
   repo?: string;
+  cbomPath?: string;
+  profile?: ComplianceProfile;
 }
 
 export type WorkflowName = "daily-watch.yml" | "release-and-backup.yml";

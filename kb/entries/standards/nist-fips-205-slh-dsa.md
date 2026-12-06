@@ -25,10 +25,10 @@ sources:
     fetched_at: null
     doc_type: "html"
   - url: "https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf"
-    sha256: null
-    snapshot_status: "pending"
-    r2_key: null
-    fetched_at: null
+    sha256: "8ef34228276f3386d23cb0da8c14592b8cfb0db3358016bba64df7a004f8d13d"
+    snapshot_status: "archived"
+    r2_key: "sha256/8e/8ef34228276f3386d23cb0da8c14592b8cfb0db3358016bba64df7a004f8d13d.pdf"
+    fetched_at: "2026-12-06T08:46:52.583878+00:00"
     doc_type: "pdf"
 ---
 

@@ -178,3 +178,23 @@ def test_analyze_cbom_mcp_tool(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(ValueError, match="JSON object"):
         mcp_server.analyze_cbom("[]", profile="nist_ir_8547")
+
+
+def test_verify_kb_integrity_mcp_tool(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from pqc_kb.verify.manifest import write_kb_manifest
+
+    (tmp_path / "kb" / "entries" / "standards").mkdir(parents=True)
+    (tmp_path / "kb" / "entries" / "standards" / "fips.md").write_text("# FIPS\n", encoding="utf-8")
+    monkeypatch.setenv("PQC_KB_ROOT", str(tmp_path))
+
+    missing = mcp_server.verify_kb_integrity()
+    assert missing["ok"] is False
+    assert missing["missing_files"] == ["kb/manifest.json"]
+
+    write_kb_manifest(tmp_path)
+    verified = mcp_server.verify_kb_integrity()
+    assert verified["ok"] is True
+    assert verified["mismatched_files"] == []

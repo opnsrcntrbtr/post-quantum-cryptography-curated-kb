@@ -303,3 +303,33 @@ def test_cbom_analyze_endpoint() -> None:
     )
     assert invalid.status_code == 422
 
+
+def test_manifest_endpoint_missing_and_present(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pqc_kb.verify.manifest import write_kb_manifest
+
+    (tmp_path / "kb" / "entries" / "standards").mkdir(parents=True)
+    (tmp_path / "kb" / "entries" / "standards" / "fips.md").write_text("# FIPS\n", encoding="utf-8")
+    monkeypatch.setenv("PQC_KB_ROOT", str(tmp_path))
+
+    absent_res = client.get("/api/manifest")
+    assert absent_res.status_code == 200
+    absent_data = cast(dict[str, object], absent_res.json())
+    absent_manifest = cast(dict[str, object], absent_data["manifest"])
+    absent_verif = cast(dict[str, object], absent_data["verification"])
+    assert absent_manifest["file_count"] == 1
+    assert absent_verif["ok"] is False
+    assert absent_verif["missing_files"] == ["kb/manifest.json"]
+
+    written = write_kb_manifest(tmp_path)
+    present_res = client.get("/api/manifest")
+    assert present_res.status_code == 200
+    present_data = cast(dict[str, object], present_res.json())
+    present_manifest = cast(dict[str, object], present_data["manifest"])
+    present_verif = cast(dict[str, object], present_data["verification"])
+    assert present_manifest["root_sha256"] == written.root_sha256
+    assert present_verif["ok"] is True
+    assert present_verif["expected_root_sha256"] == written.root_sha256
+

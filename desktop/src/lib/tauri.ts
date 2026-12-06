@@ -28,6 +28,19 @@ export function buildPqcCommandArgs(input: RunArgsInput): string[] {
       return ["validate"];
     case "info":
       return ["info"];
+    case "cbom-analyze": {
+      const args = ["cbom", "analyze"];
+      const cbomPath = input.cbomPath?.trim();
+      if (cbomPath) {
+        args.push(cbomPath);
+      }
+      if (input.profile) {
+        args.push("--profile", input.profile);
+      }
+      return args;
+    }
+    case "manifest-verify":
+      return ["manifest", "verify"];
     case "index-build": {
       const args = ["index", "build"];
       if (input.noEmbeddings) {
@@ -111,6 +124,19 @@ tier_weights:
   T3: 0.9
   T4: 0.65
 `,
+  "config/cbom_rules.yaml": `as_of: "2026-12-01"
+source: "PQC-KB CBOM Compliance Rules"
+profiles:
+  nist_ir_8547:
+    disallow_classical_asymmetric_after: 2035
+  nsa_cnsa_2_0:
+    required_kem: ML-KEM-1024
+    required_sig: ML-DSA-87
+  eu_bsi_hybrid:
+    require_hybrid_transition: true
+  in_rbi_readiness:
+    require_crypto_agility_inventory: true
+`,
   "sources/registry.yaml": `as_of: "2026-12-01"
 source: "Authoritative PQC Source Registry"
 sources:
@@ -157,9 +183,15 @@ export async function runPqcCommand(
     return invoke<CommandOutput>("run_pqc_command", { repoRoot, args });
   }
   const command = `uv run pqc-kb ${args.join(" ")}`;
+  let detail = "Validation/execution completed cleanly.";
+  if (args[0] === "cbom" && args[1] === "analyze") {
+    detail = "CBOM analysis completed cleanly (0 critical findings).";
+  } else if (args[0] === "manifest" && args[1] === "verify") {
+    detail = "Manifest verification passed cleanly.";
+  }
   return {
     exit_code: 0,
-    stdout: `[mock] ${command} (repo=${repoRoot})\nValidation/execution completed cleanly.`,
+    stdout: `[mock] ${command} (repo=${repoRoot})\n${detail}`,
     stderr: "",
     command,
   };

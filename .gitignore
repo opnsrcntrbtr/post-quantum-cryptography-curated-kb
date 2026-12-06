@@ -13,6 +13,7 @@ dist/
 .mypy_cache/
 .coverage
 htmlcov/
+.cache/
 
 # Local SQLite & compiled artifacts (distributed via GitHub Releases)
 *.sqlite

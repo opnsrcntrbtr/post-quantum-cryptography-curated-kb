@@ -26,6 +26,7 @@ jobs:
           uv run ruff check .
           uv run basedpyright
           uv run pqc-kb validate
+          uv run pqc-kb manifest verify
 
   desktop-verify:
     runs-on: ubuntu-latest

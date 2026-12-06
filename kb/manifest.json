@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0",
+  "as_of": "2026-12-06T08:47:47Z",
+  "root_sha256": "85cfa99dab2deca58db2dca42027b7e79f565a209e58fb75a82fe4b5b1dc6c84",
+  "file_count": 17,
+  "files": [
+    {
+      "path": "config/cbom_rules.yaml",
+      "sha256": "598d164c17b74dfc03eeb0aa7e4dd81dc8e6f4b179b1eb5d1748c6e5a8f89ceb",
+      "size_bytes": 7654
+    },
+    {
+      "path": "config/credibility.yaml",
+      "sha256": "f41f41a9d051451946e4b1d065c17e68215a6abe41617407eb05a9477517deb9",
+      "size_bytes": 1106
+    },
+    {
+      "path": "config/retrieval.yaml",
+      "sha256": "c85b159ab3ffc4a9c28503a3a381d870d0cd75785150404dfab877b4acdc80c8",
+      "size_bytes": 170
+    },
+    {
+      "path": "kb/claims.jsonl",
+      "sha256": "122fdcfc27cbffae4a9f6ac3482f178c2b83d539ea11686d06f1c8a43e6d92dc",
+      "size_bytes": 19761
+    },
+    {
+      "path": "kb/entries/compliance/bsi-tr-02102-anssi-hybrid.md",
+      "sha256": "2554eb7dfdf113e09f4cc09836a40c70be75c8ce878927260e1839d43ec8b41d",
+      "size_bytes": 1926
+    },
+    {
+      "path": "kb/entries/compliance/rbi-cert-in-pqc-readiness.md",
+      "sha256": "ec49ba2fe8b69fa3ab0cf8a0b4962eda618cde6fec9989071bcc9db2153c2461",
+      "size_bytes": 1654
+    },
+    {
+      "path": "kb/entries/standards/ietf-lamps-x509-pqc.md",
+      "sha256": "78fe2a524667a84b173578d7ea50fd7453889d60534b532c4cef55c23eadccfa",
+      "size_bytes": 1921
+    },
+    {
+      "path": "kb/entries/standards/ietf-rfc-10024-tls-mlkem.md",
+      "sha256": "4c0860d4b4bd89db05bd23a31ff0a8fced2ee4c756bc0f9798403c11bf336931",
+      "size_bytes": 1665
+    },
+    {
+      "path": "kb/entries/standards/ietf-rfc-10042-ssh-mlkem.md",
+      "sha256": "907e12933710496b52cfb713b0c55cf354bf3febb628316d49993e247a24c787",
+      "size_bytes": 1470
+    },
+    {
+      "path": "kb/entries/standards/nist-fips-203-ml-kem.md",
+      "sha256": "c5026bd200265d225073740868a0296751f664e1742325abd6984b8fdf3cdabc",
+      "size_bytes": 2141
+    },
+    {
+      "path": "kb/entries/standards/nist-fips-204-ml-dsa.md",
+      "sha256": "fe250b971a3404346c6544a982fde5e795f13138b35529ede7ec0961501f5ff2",
+      "size_bytes": 2023
+    },
+    {
+      "path": "kb/entries/standards/nist-fips-205-slh-dsa.md",
+      "sha256": "792ff63899c0c0e77415b4a449945c42f56e212f312d831e2b84d80616736373",
+      "size_bytes": 2100
+    },
+    {
+      "path": "kb/entries/standards/nist-hqc-round4-kem.md",
+      "sha256": "93bb74ae0c6e747463993f661698877578f120a5e6400da8d8847e014ecd9e65",
+      "size_bytes": 1455
+    },
+    {
+      "path": "kb/entries/standards/nist-ir-8547-transition.md",
+      "sha256": "57a2d8ffd029c9b2ac18b3033b67819caa3fa75e81a353d29a7a268777a73457",
+      "size_bytes": 1744
+    },
+    {
+      "path": "kb/entries/standards/nsa-cnsa-2-0.md",
+      "sha256": "33af53f613781b7a4dd07fb3c34bb77baf43a95d3e46eac6c315de345a56580e",
+      "size_bytes": 1964
+    },
+    {
+      "path": "kb/graph.json",
+      "sha256": "df04d11e1a552e3fe4d764ca4be1e981d653014b7968e02be6975a7f9cbd1fd0",
+      "size_bytes": 3984
+    },
+    {
+      "path": "sources/registry.yaml",
+      "sha256": "c7a712362f30972c7e5c8b329000ecc27c9cc01e8c17d8bd672e11e565d93f4c",
+      "size_bytes": 6505
+    }
+  ]
+}
