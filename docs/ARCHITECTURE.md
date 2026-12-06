@@ -172,6 +172,7 @@ All 4 surfaces support either a full sweep or scoped targeting:
   - Implement source adapters (`rss`, `ietf_datatracker`, `arxiv_api`, `github_releases`, `nvd_cve`, `html_watch`), SHA-256 deduplication, Cloudflare R2 uploader, and GitHub Actions Daily Watch workflow (`02:00 UTC`).
 - **Phase 3 — Ralph Loop Curation, Audit & Fail-Closed Verifier**:
   - Implement local `queue/.ralph.lock` manager, 1-item-per-iteration curation runner, deterministic `quote_span` verifier against R2 snapshots, monthly staleness/contradiction audit, and branch/PR automation.
+  - **Phase 3B (Autonomous Curation Engine)**: Extends `run_curate` with anchor-preserving parsing, fresh-context LLM structured extraction (`ExtractionResult`), `rapidfuzz` span alignment, 2-layer jurisdictional stance divergence (`AGREE`/`DIVERGE`/`CONTRADICTION`), and `VerificationScorecard`-gated PRs — see [ADVANCED_FEATURES_SPEC.md](ADVANCED_FEATURES_SPEC.md).
 - **Phase 4 — Hybrid Index, MCP Server & Static Explorer**:
   - Build `pqc_kb.sqlite` (`FTS5` + `sqlite-vec` `BAAI/bge-small-en-v1.5`), GitHub Releases publisher, Hugging Face Parquet exporter, MCP server (`search_kb`, `get_entry`, `trigger_watch`, `trigger_curation`, `trigger_audit` with guardrails), and Cloudflare Pages static explorer.
 - **Phase 5 — macOS Desktop Control App**:
