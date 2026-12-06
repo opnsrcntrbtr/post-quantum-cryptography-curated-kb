@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { MascotGuideDock } from "./components/MascotGuideDock";
+import { MascotTour } from "./components/MascotTour";
+import { QubitMascot, type QubitMood } from "./components/QubitMascot";
 import {
   buildPqcCommandArgs,
   generateLaunchdPlist,
@@ -12,6 +15,15 @@ import {
   writeConfigFile,
 } from "./lib/tauri";
 import {
+  DESKTOP_TOUR_STEPS,
+  getSavedTheme,
+  getTourSeen,
+  saveTheme,
+  setTourSeen,
+  type DesktopTabId,
+  type ThemeMode,
+} from "./lib/tourSteps";
+import {
   ALLOWLISTED_CONFIG_PATHS,
   COMPLIANCE_PROFILES,
   type AllowlistedConfigPath,
@@ -23,9 +35,7 @@ import {
   type WorkflowName,
 } from "./lib/types";
 
-type TabId = "control" | "ralph" | "config" | "keychain";
-
-const TABS: ReadonlyArray<{ id: TabId; label: string }> = [
+const TABS: ReadonlyArray<{ id: DesktopTabId; label: string }> = [
   { id: "control", label: "Control Center" },
   { id: "ralph", label: "Ralph & Schedule" },
   { id: "config", label: "Config & Registry" },
@@ -43,8 +53,21 @@ const DOMAINS = [
 ] as const;
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<TabId>("control");
+  const [activeTab, setActiveTab] = useState<DesktopTabId>("control");
   const [repoRoot, setRepoRoot] = useState<string>(".");
+
+  // Theme, Tour & Mascot state
+  const [theme, setTheme] = useState<ThemeMode>(() => getSavedTheme());
+  const [tourOpen, setTourOpen] = useState<boolean>(() => !getTourSeen());
+  const [tourStepIndex, setTourStepIndex] = useState<number>(0);
+  const [dockExpanded, setDockExpanded] = useState<boolean>(false);
+  const [qubitMood, setQubitMood] = useState<QubitMood>("curious");
+  const [qubitStatusText, setQubitStatusText] = useState<string>(
+    "Ready to inspect PQC-KB pipelines.",
+  );
+  const [copiedTarget, setCopiedTarget] = useState<"logs" | "plist" | null>(
+    null,
+  );
 
   // Control Center state
   const [action, setAction] = useState<PqcAction>("watch");
@@ -120,6 +143,11 @@ export function App() {
   );
 
   useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    saveTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
     let unlisten: (() => void) | undefined;
     void listenPqcLogs((line) => {
       setLogs((prev) => [...prev, line]);
@@ -133,14 +161,58 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        if (tourOpen) {
+          setTourSeen(true);
+          setTourOpen(false);
+          return;
+        }
+        if (dockExpanded) {
+          setDockExpanded(false);
+        }
+        return;
+      }
+
+      if (event.key === "?") {
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        const isEditable =
+          tag === "input" ||
+          tag === "textarea" ||
+          tag === "select" ||
+          target?.isContentEditable === true;
+        if (!isEditable) {
+          event.preventDefault();
+          setTourStepIndex(0);
+          setActiveTab(DESKTOP_TOUR_STEPS[0].tab);
+          setTourOpen(true);
+        }
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [tourOpen, dockExpanded]);
+
   async function refreshRepoStatus() {
     try {
       const status = await getRepoStatus(repoRoot);
       setRepoStatus(status);
-    } catch (err) {
-      appendLog(
-        `[error] get_repo_status: ${err instanceof Error ? err.message : String(err)}`,
+      setQubitMood(status.lock_present ? "alert" : "verified");
+      setQubitStatusText(
+        status.lock_present
+          ? "Ralph lock is currently active."
+          : "Ralph lock is idle and ready.",
       );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      appendLog(`[error] get_repo_status: ${msg}`);
+      setQubitMood("alert");
+      setQubitStatusText(`Repo status check failed: ${msg}`);
     }
   }
 
@@ -151,8 +223,13 @@ export function App() {
       const content = await readConfigFile(repoRoot, path);
       setConfigContent(content);
       setConfigStatus(`Loaded ${path}`);
+      setQubitMood("verified");
+      setQubitStatusText(`Loaded allowlisted config: ${path}`);
     } catch (err) {
-      setConfigError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setConfigError(msg);
+      setQubitMood("alert");
+      setQubitStatusText(`Config load failed: ${msg}`);
     }
   }
 
@@ -160,10 +237,16 @@ export function App() {
     try {
       const entries = await keychainStatus();
       setKeychainEntries(entries);
-    } catch (err) {
-      appendLog(
-        `[error] keychain_status: ${err instanceof Error ? err.message : String(err)}`,
+      const presentCount = entries.filter((item) => item.present).length;
+      setQubitMood(presentCount > 0 ? "verified" : "alert");
+      setQubitStatusText(
+        `Keychain audit: ${presentCount}/${entries.length} secret(s) present.`,
       );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      appendLog(`[error] keychain_status: ${msg}`);
+      setQubitMood("alert");
+      setQubitStatusText(`Keychain check failed: ${msg}`);
     }
   }
 
@@ -178,8 +261,24 @@ export function App() {
     setLogs((prev) => [...prev, line]);
   }
 
+  async function copyText(target: "logs" | "plist", text: string) {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+      setCopiedTarget(target);
+      window.setTimeout(() => {
+        setCopiedTarget((prev) => (prev === target ? null : prev));
+      }, 1800);
+    } catch {
+      // Ignore clipboard failures in restricted headless environments
+    }
+  }
+
   async function executePqcArgs(args: string[]) {
     setRunning(true);
+    setQubitMood("curious");
+    setQubitStatusText(`Running: pqc-kb ${args.join(" ")}`);
     appendLog(`$ uv run pqc-kb ${args.join(" ")}`);
     try {
       const result = await runPqcCommand(repoRoot, args);
@@ -190,10 +289,18 @@ export function App() {
         appendLog(`[stderr] ${result.stderr.trim()}`);
       }
       appendLog(`[exit ${result.exit_code}]`);
+      if (result.exit_code === 0) {
+        setQubitMood("verified");
+        setQubitStatusText(`Command succeeded: pqc-kb ${args[0] ?? ""}`);
+      } else {
+        setQubitMood("alert");
+        setQubitStatusText(`Command exited with code ${result.exit_code}`);
+      }
     } catch (err) {
-      appendLog(
-        `[error] ${err instanceof Error ? err.message : String(err)}`,
-      );
+      const msg = err instanceof Error ? err.message : String(err);
+      appendLog(`[error] ${msg}`);
+      setQubitMood("alert");
+      setQubitStatusText(`Command error: ${msg}`);
     } finally {
       setRunning(false);
     }
@@ -204,6 +311,8 @@ export function App() {
       appendLog(
         "[blocked] Direct --publish requires checking the publish confirmation toggle.",
       );
+      setQubitMood("alert");
+      setQubitStatusText("Direct --publish blocked until confirmed.");
       return;
     }
     await executePqcArgs(commandArgs);
@@ -213,6 +322,8 @@ export function App() {
     const trimmed = cbomPath.trim();
     if (!trimmed) {
       appendLog("[blocked] CBOM JSON path is required.");
+      setQubitMood("alert");
+      setQubitStatusText("CBOM JSON path is required.");
       return;
     }
     const args = buildPqcCommandArgs({
@@ -238,6 +349,8 @@ export function App() {
 
   async function handleTriggerWorkflow(workflow: WorkflowName) {
     setRunning(true);
+    setQubitMood("curious");
+    setQubitStatusText(`Dispatching ${workflow}...`);
     const inputs: Record<string, string> =
       workflow === "daily-watch.yml"
         ? {
@@ -257,23 +370,33 @@ export function App() {
         appendLog(`[stderr] ${result.stderr.trim()}`);
       }
       appendLog(`[exit ${result.exit_code}]`);
-    } catch (err) {
-      appendLog(
-        `[error] ${err instanceof Error ? err.message : String(err)}`,
+      setQubitMood(result.exit_code === 0 ? "verified" : "alert");
+      setQubitStatusText(
+        result.exit_code === 0
+          ? `Dispatched ${workflow}`
+          : `Workflow exited with ${result.exit_code}`,
       );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      appendLog(`[error] ${msg}`);
+      setQubitMood("alert");
+      setQubitStatusText(`Workflow dispatch failed: ${msg}`);
     } finally {
       setRunning(false);
     }
   }
 
-  async function handleGeneratePlist() {
+  async function handleGeneratePlist(targetCadence: LaunchdCadence = cadence) {
     try {
-      const xml = await generateLaunchdPlist(repoRoot, cadence);
+      const xml = await generateLaunchdPlist(repoRoot, targetCadence);
       setPlistPreview(xml);
+      setQubitMood("verified");
+      setQubitStatusText(`Generated ${targetCadence} launchd plist preview.`);
     } catch (err) {
-      setPlistPreview(
-        `Error generating plist: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      const msg = err instanceof Error ? err.message : String(err);
+      setPlistPreview(`Error generating plist: ${msg}`);
+      setQubitMood("alert");
+      setQubitStatusText(`Plist generation failed: ${msg}`);
     }
   }
 
@@ -283,32 +406,110 @@ export function App() {
     try {
       await writeConfigFile(repoRoot, selectedConfig, configContent);
       setConfigStatus(`Saved ${selectedConfig}`);
+      setQubitMood("verified");
+      setQubitStatusText(`Saved ${selectedConfig}`);
     } catch (err) {
-      setConfigError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setConfigError(msg);
+      setQubitMood("alert");
+      setQubitStatusText(`Config save failed: ${msg}`);
     }
   }
+
+  function handleStartTour() {
+    setTourStepIndex(0);
+    setActiveTab(DESKTOP_TOUR_STEPS[0].tab);
+    setTourOpen(true);
+  }
+
+  function handleSelectTourStep(index: number) {
+    const clamped = Math.max(
+      0,
+      Math.min(index, DESKTOP_TOUR_STEPS.length - 1),
+    );
+    setTourStepIndex(clamped);
+    setActiveTab(DESKTOP_TOUR_STEPS[clamped].tab);
+  }
+
+  function handleTourNext() {
+    if (tourStepIndex < DESKTOP_TOUR_STEPS.length - 1) {
+      handleSelectTourStep(tourStepIndex + 1);
+    }
+  }
+
+  function handleTourBack() {
+    if (tourStepIndex > 0) {
+      handleSelectTourStep(tourStepIndex - 1);
+    }
+  }
+
+  function handleTourSkip() {
+    setTourSeen(true);
+    setTourOpen(false);
+  }
+
+  function handleTourFinish() {
+    setTourSeen(true);
+    setTourOpen(false);
+    setQubitMood("celebrating");
+    setQubitStatusText("Tour complete! Qubit is ready to assist.");
+  }
+
+  const activeTourTarget = tourOpen
+    ? DESKTOP_TOUR_STEPS[tourStepIndex]?.targetId
+    : null;
 
   const isRunMode =
     action === "watch" || action === "curate" || action === "audit";
 
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <div>
-          <h1>PQC-KB Control Center</h1>
-          <p className="subtitle">
-            Runtime:{" "}
-            {isTauriRuntime() ? "Tauri Desktop IPC" : "Browser Preview / Mock"}
-          </p>
-        </div>
-        <div className="repo-root-control">
-          <label htmlFor="repo-root-input">Repo Root</label>
-          <input
-            id="repo-root-input"
-            type="text"
-            value={repoRoot}
-            onChange={(e) => setRepoRoot(e.target.value)}
+    <div className="app-shell" data-theme={theme}>
+      <header
+        className={`app-header ${activeTourTarget === "header" ? "tour-spotlight" : ""}`}
+        data-tour-target="header"
+      >
+        <div className="header-brand">
+          <QubitMascot
+            mood={running ? "curious" : qubitMood}
+            size={48}
+            ariaLabel="Qubit the Lattice Owl"
           />
+          <div>
+            <h1>PQC-KB Control Center</h1>
+            <p className="subtitle">
+              Runtime:{" "}
+              {isTauriRuntime() ? "Tauri Desktop IPC" : "Browser Preview / Mock"}
+            </p>
+          </div>
+        </div>
+
+        <div className="header-controls">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-label="Toggle theme"
+            onClick={() =>
+              setTheme((prev) => (prev === "dark" ? "light" : "dark"))
+            }
+          >
+            {theme === "dark" ? "Light Mode" : "Dark Mode"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={handleStartTour}
+          >
+            Replay Tour
+          </button>
+          <div className="repo-root-control">
+            <label htmlFor="repo-root-input">Repo Root</label>
+            <input
+              id="repo-root-input"
+              type="text"
+              value={repoRoot}
+              onChange={(e) => setRepoRoot(e.target.value)}
+            />
+          </div>
         </div>
       </header>
 
@@ -329,7 +530,10 @@ export function App() {
 
       {activeTab === "control" && (
         <section role="tabpanel" aria-label="Control Center">
-          <div className="panel">
+          <div
+            className={`panel ${activeTourTarget === "control-panel" ? "tour-spotlight" : ""}`}
+            data-tour-target="control-panel"
+          >
             <h2>On-Demand CLI &amp; Pipeline Triggers</h2>
             <div className="form-grid">
               <div className="field">
@@ -602,22 +806,25 @@ export function App() {
           </div>
 
           <div className="panel">
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "8px",
-              }}
-            >
+            <div className="panel-header-row">
               <h3 style={{ margin: 0 }}>Live Output Log</h3>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setLogs([])}
-              >
-                Clear Log
-              </button>
+              <div className="panel-header-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={logs.length === 0}
+                  onClick={() => void copyText("logs", logs.join("\n"))}
+                >
+                  {copiedTarget === "logs" ? "Copied!" : "Copy Log"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setLogs([])}
+                >
+                  Clear Log
+                </button>
+              </div>
             </div>
             <pre className="log-box" aria-label="Execution Log">
               {logs.length > 0
@@ -630,7 +837,10 @@ export function App() {
 
       {activeTab === "ralph" && (
         <section role="tabpanel" aria-label="Ralph & Schedule">
-          <div className="grid-2">
+          <div
+            className={`grid-2 ${activeTourTarget === "ralph-panel" ? "tour-spotlight" : ""}`}
+            data-tour-target="ralph-panel"
+          >
             <div className="panel">
               <h2>Ralph State &amp; Lock Monitor</h2>
               {repoStatus ? (
@@ -693,6 +903,15 @@ export function App() {
                 >
                   Generate Plist
                 </button>
+                {plistPreview && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => void copyText("plist", plistPreview)}
+                  >
+                    {copiedTarget === "plist" ? "Copied!" : "Copy Plist"}
+                  </button>
+                )}
               </div>
               <p className="notice">
                 Preview only — does not write to ~/Library/LaunchAgents.
@@ -713,7 +932,10 @@ export function App() {
 
       {activeTab === "config" && (
         <section role="tabpanel" aria-label="Config & Registry">
-          <div className="panel">
+          <div
+            className={`panel ${activeTourTarget === "config-panel" ? "tour-spotlight" : ""}`}
+            data-tour-target="config-panel"
+          >
             <h2>Allowlisted YAML Config &amp; Registry Editor</h2>
             <div className="field" style={{ maxWidth: "360px" }}>
               <label htmlFor="config-file-select">Allowlisted File</label>
@@ -769,11 +991,15 @@ export function App() {
 
       {activeTab === "keychain" && (
         <section role="tabpanel" aria-label="Keychain Secrets">
-          <div className="panel">
+          <div
+            className={`panel ${activeTourTarget === "keychain-panel" ? "tour-spotlight" : ""}`}
+            data-tour-target="keychain-panel"
+          >
             <h2>macOS Keychain Secret Presence</h2>
             <p className="notice" style={{ marginBottom: "12px" }}>
-              Checks presence via <code>security find-generic-password -s pqc-kb</code>{" "}
-              only. Secret values are never read or displayed.
+              Checks presence via{" "}
+              <code>security find-generic-password -s pqc-kb</code> only. Secret
+              values are never read or displayed.
             </p>
             <ul className="status-list">
               {keychainEntries.map((entry) => (
@@ -801,6 +1027,52 @@ export function App() {
           </div>
         </section>
       )}
+
+      <MascotTour
+        isOpen={tourOpen}
+        currentStepIndex={tourStepIndex}
+        steps={DESKTOP_TOUR_STEPS}
+        onNext={handleTourNext}
+        onBack={handleTourBack}
+        onSkip={handleTourSkip}
+        onFinish={handleTourFinish}
+        onSelectStep={handleSelectTourStep}
+      />
+
+      <MascotGuideDock
+        activeTab={activeTab}
+        mood={running ? "curious" : qubitMood}
+        statusMessage={qubitStatusText}
+        expanded={dockExpanded}
+        running={running}
+        onToggleExpanded={() => setDockExpanded((prev) => !prev)}
+        onTryDryRunWatch={() => {
+          setAction("watch");
+          setDryRun(true);
+          const watchArgs = buildPqcCommandArgs({
+            action: "watch",
+            sourceId,
+            url,
+            domain,
+            entryId,
+            maxItems,
+            dryRun: true,
+          });
+          void executePqcArgs(watchArgs);
+        }}
+        onVerifyManifest={() => void handleVerifyManifest()}
+        onScanRepo={() => void handleScanRepo()}
+        onRefreshStatus={() => void refreshRepoStatus()}
+        onPreviewWeeklyPlist={() => {
+          setCadence("weekly");
+          void handleGeneratePlist("weekly");
+        }}
+        onInspectCbomRules={() => {
+          setSelectedConfig("config/cbom_rules.yaml");
+          void loadSelectedConfig("config/cbom_rules.yaml");
+        }}
+        onCheckKeychain={() => void refreshKeychain()}
+      />
     </div>
   );
 }

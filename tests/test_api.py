@@ -403,3 +403,38 @@ def test_roadmap_endpoint_and_explorer_ui() -> None:
     assert "Generate 2026-2035 Roadmap" in home_res.text
     assert "/api/roadmap" in home_res.text
 
+
+def test_explorer_qubit_mascot_tour_dock_theme_and_shortcuts() -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    body = response.text
+
+    # Qubit the Lattice Owl mascot SVG + 4 expressive moods
+    assert 'data-mascot="qubit"' in body
+    assert "setQubitMood" in body
+    for mood in ("curious", "verified", "alert", "celebrating"):
+        assert mood in body
+
+    # First-visit interactive Spotlight Tour + /api/manifest badge
+    assert "pqc_kb_tour_seen_v1" in body
+    assert "/api/manifest" in body
+    assert "Replay Tour" in body
+    assert "Skip Tour" in body
+    assert "1 / 7" in body
+
+    # Collapsible Floating Mascot Guide Dock + Try Example payloads
+    assert 'id="qubit-dock"' in body
+    assert "Try Example" in body
+    assert "What are the NIST IR 8547 transition deadlines?" in body
+    assert "PQC Key Establishment hybrid policy" in body
+    assert "nist-fips-203-ml-kem" in body
+
+    # Theme toggle, keyboard shortcuts, and copy-to-clipboard
+    assert 'data-theme="dark"' in body
+    assert "pqc_kb_theme_v1" in body
+    assert "toggleTheme" in body
+    assert "focusActiveInput" in body
+    assert '"Escape"' in body
+    assert "Copied!" in body
+
+
