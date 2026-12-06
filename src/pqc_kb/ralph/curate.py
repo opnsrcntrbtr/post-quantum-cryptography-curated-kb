@@ -11,9 +11,11 @@ from typing import Literal
 from pydantic import BaseModel, ValidationError
 
 from pqc_kb.credibility import load_credibility_config, score_candidate
-from pqc_kb.loader import load_ralph_state
+from pqc_kb.llm import LLMClient
+from pqc_kb.loader import load_claims, load_ralph_state
 from pqc_kb.locking import RalphLock
-from pqc_kb.schemas import OnDemandRunConfig, QueueItem, RalphState
+from pqc_kb.ralph.synthesize import render_pr_markdown, synthesize_candidate
+from pqc_kb.schemas import AtomicClaim, DocType, OnDemandRunConfig, QueueItem, RalphState
 
 
 class CurateReport(BaseModel):
@@ -41,7 +43,33 @@ def _safe_staging_filename(item_id: str) -> str:
     return item_id.replace("/", "_") + ".json"
 
 
-def run_curate(root: Path, config: OnDemandRunConfig) -> CurateReport:
+_EXT_TO_DOC_TYPE: dict[str, DocType] = {
+    ".pdf": "pdf",
+    ".html": "html",
+    ".htm": "html",
+    ".txt": "rfc_txt",
+    ".json": "json",
+    ".md": "markdown",
+}
+
+
+def _load_local_snapshot(root: Path, r2_key: str | None) -> tuple[bytes, DocType] | None:
+    if not r2_key:
+        return None
+    snapshots_root = (root / ".cache" / "snapshots").resolve()
+    candidate = (snapshots_root / r2_key).resolve()
+    if not candidate.is_relative_to(snapshots_root) or not candidate.is_file():
+        return None
+    doc_type = _EXT_TO_DOC_TYPE.get(candidate.suffix.lower(), "html")
+    return candidate.read_bytes(), doc_type
+
+
+def run_curate(
+    root: Path,
+    config: OnDemandRunConfig,
+    synthesize: bool = False,
+    llm: LLMClient | None = None,
+) -> CurateReport:
     """Execute or preview a Ralph curation pass over `queue/inbox.jsonl`."""
     lock_ctx = nullcontext() if config.dry_run else RalphLock(root, mode="curate")
     branch_mode = not config.publish
@@ -54,6 +82,12 @@ def run_curate(root: Path, config: OnDemandRunConfig) -> CurateReport:
         credibility_path = root / "config" / "credibility.yaml"
 
         credibility_config = load_credibility_config(credibility_path)
+        claims_path = root / "kb" / "claims.jsonl"
+        existing_claims: list[AtomicClaim] = (
+            load_claims(claims_path)
+            if (synthesize and llm is not None and claims_path.is_file())
+            else []
+        )
 
         qualified: list[str] = []
         rejected: list[str] = []
@@ -91,15 +125,34 @@ def run_curate(root: Path, config: OnDemandRunConfig) -> CurateReport:
                 score, qualifies = score_candidate(item.tier, [], credibility_config)
                 if qualifies:
                     qualified.append(item.id)
-                    payload = json.dumps(
-                        {
-                            "item": item.model_dump(mode="json"),
-                            "credibility_score": score,
-                            "branch_mode": branch_mode,
-                            "staged_at": datetime.now(UTC).isoformat(),
-                        },
-                        indent=2,
-                    )
+                    payload_obj: dict[str, object] = {
+                        "item": item.model_dump(mode="json"),
+                        "credibility_score": score,
+                        "branch_mode": branch_mode,
+                        "staged_at": datetime.now(UTC).isoformat(),
+                    }
+                    if synthesize and llm is not None:
+                        snap = _load_local_snapshot(root, item.r2_key)
+                        if snap is not None:
+                            snapshot_bytes, doc_type = snap
+                            try:
+                                extraction, scorecard = synthesize_candidate(
+                                    item,
+                                    snapshot_bytes,
+                                    doc_type,
+                                    llm,
+                                    existing_claims=existing_claims,
+                                )
+                            except (ValidationError, ValueError, RuntimeError, OSError) as exc:
+                                errors.append(f"{item.id}: synthesis failed: {exc}")
+                                payload_obj["synthesis_error"] = str(exc)
+                            else:
+                                payload_obj["scorecard"] = scorecard.model_dump(mode="json")
+                                payload_obj["extraction"] = extraction.model_dump(mode="json")
+                                payload_obj["pr_markdown"] = render_pr_markdown(
+                                    extraction, scorecard
+                                )
+                    payload = json.dumps(payload_obj, indent=2)
                     staged_payloads.append((_safe_staging_filename(item.id), payload + "\n"))
                 else:
                     rejected.append(item.id)

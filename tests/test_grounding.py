@@ -3,8 +3,17 @@
 from datetime import date
 from pathlib import Path
 
-from pqc_kb.schemas import AtomicClaim, EntryFrontmatter, EntryStatus, SourceRef
+from pqc_kb.schemas import (
+    AtomicClaim,
+    EntryFrontmatter,
+    EntryStatus,
+    JurisdictionCode,
+    SourceRef,
+    StanceType,
+)
 from pqc_kb.verify.grounding import (
+    align_quote_span,
+    classify_claim_conflicts,
     detect_claim_contradictions,
     detect_stale_entries,
     normalize_whitespace,
@@ -22,6 +31,8 @@ def _make_claim(
     quote_span: str = "ML-KEM is standardized in FIPS 203.",
     r2_key: str | None = "sha256/ab/abc.txt",
     status: EntryStatus = "active",
+    jurisdiction: JurisdictionCode | None = None,
+    stance: StanceType | None = None,
 ) -> AtomicClaim:
     return AtomicClaim(
         claim_id=claim_id,
@@ -37,6 +48,8 @@ def _make_claim(
         credibility_tier="T1",
         status=status,
         as_of="2026-12-06",
+        jurisdiction=jurisdiction,
+        stance=stance,
     )
 
 
@@ -169,3 +182,113 @@ def test_detect_stale_entries() -> None:
     assert [w.entry_id for w in warnings] == ["stale-active", "stale-draft"]
     assert warnings[0].age_days == 91
     assert warnings[1].status == "draft"
+
+
+def test_align_quote_span_exact_fuzzy_and_fail_closed() -> None:
+    snapshot = (
+        "Introduction. NIST FIPS 203\n\tspecifies ML-KEM for key encapsulation "
+        "in post-quantum cryptographic systems."
+    )
+
+    exact = align_quote_span(
+        "FIPS 203 specifies ML-KEM for key encapsulation",
+        snapshot,
+        section_id="sec-1",
+        page=4,
+    )
+    assert exact is not None
+    assert exact.match_score == 100.0
+    assert exact.section_id == "sec-1"
+    assert exact.page == 4
+    assert exact.char_start is not None
+    assert exact.char_end is not None
+    assert normalize_whitespace(snapshot)[exact.char_start : exact.char_end] == (
+        "FIPS 203 specifies ML-KEM for key encapsulation"
+    )
+
+    # Minor punctuation variation (hyphen/comma difference) with score >= 95.0
+    fuzzy = align_quote_span(
+        "NIST FIPS 203 specifies ML-KEM for key encapsulation in "
+        "post quantum cryptographic systems",
+        snapshot,
+        min_score=95.0,
+    )
+    assert fuzzy is not None
+    assert 95.0 <= fuzzy.match_score < 100.0
+    assert fuzzy.char_start is not None
+    assert fuzzy.char_end is not None
+
+    # Substantially different text fails closed (< 95.0)
+    assert align_quote_span("FIPS 204 specifies ML-DSA for digital signatures", snapshot) is None
+    assert align_quote_span("", snapshot) is None
+    assert align_quote_span("ML-KEM", "   \n\t ") is None
+
+
+def test_classify_claim_conflicts_separates_divergence_and_contradiction() -> None:
+    claims = [
+        # Jurisdictional stance divergence: US_NSA vs EU_BSI
+        _make_claim(
+            claim_id="div-1",
+            entry_id="e-nsa",
+            subject_entity="ML-KEM",
+            predicate="hybrid_mode_policy",
+            claim_text="Pure PQC without classical hybrid is preferred under CNSA 2.0.",
+            jurisdiction="US_NSA",
+            stance="pure_pqc",
+        ),
+        _make_claim(
+            claim_id="div-2",
+            entry_id="e-bsi",
+            subject_entity="ML-KEM",
+            predicate="hybrid_mode_policy",
+            claim_text="Hybrid key exchange combining classical and PQC is required.",
+            jurisdiction="EU_BSI",
+            stance="hybrid_required",
+        ),
+        # True contradiction: same jurisdiction (US_NIST) with conflicting claim_text
+        _make_claim(
+            claim_id="con-same-1",
+            entry_id="e-nist-1",
+            subject_entity="ML-KEM-768",
+            predicate="ciphertext_bytes",
+            claim_text="1088 bytes",
+            jurisdiction="US_NIST",
+        ),
+        _make_claim(
+            claim_id="con-same-2",
+            entry_id="e-nist-2",
+            subject_entity="ML-KEM-768",
+            predicate="ciphertext_bytes",
+            claim_text="1184 bytes",
+            jurisdiction="US_NIST",
+        ),
+        # True contradiction: missing jurisdiction on one claim
+        _make_claim(
+            claim_id="con-null-1",
+            entry_id="e-3",
+            subject_entity="ML-DSA-65",
+            predicate="signature_bytes",
+            claim_text="3309 bytes",
+            jurisdiction="US_NIST",
+        ),
+        _make_claim(
+            claim_id="con-null-2",
+            entry_id="e-4",
+            subject_entity="ML-DSA-65",
+            predicate="signature_bytes",
+            claim_text="2420 bytes",
+            jurisdiction=None,
+        ),
+    ]
+
+    contradictions, divergences = classify_claim_conflicts(claims)
+
+    assert len(divergences) == 1
+    assert divergences[0].subject_entity == "ML-KEM"
+    assert divergences[0].predicate == "hybrid_mode_policy"
+    assert divergences[0].jurisdictions == ["US_NSA", "EU_BSI"]
+    assert divergences[0].stances == ["pure_pqc", "hybrid_required"]
+    assert divergences[0].claim_ids == ["div-1", "div-2"]
+
+    assert len(contradictions) == 2
+    assert {c.subject_entity for c in contradictions} == {"ML-KEM-768", "ML-DSA-65"}

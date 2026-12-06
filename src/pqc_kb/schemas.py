@@ -32,6 +32,28 @@ SourceAdapter = Literal[
     "html_watch",
 ]
 RunMode = Literal["watch", "curate", "audit"]
+JurisdictionCode = Literal[
+    "US_NIST",
+    "US_NSA",
+    "EU_BSI",
+    "EU_ANSSI",
+    "EU_DORA",
+    "IN_RBI",
+    "IN_CERT_IN",
+    "IETF",
+    "GLOBAL",
+]
+StanceType = Literal["pure_pqc", "hybrid_required", "hybrid_permitted", "informational"]
+
+
+class QuoteAnchor(BaseModel):
+    """Fine-grained location and match confidence for a grounded quote span."""
+
+    section_id: str | None = None
+    page: int | None = None
+    char_start: int | None = None
+    char_end: int | None = None
+    match_score: float = Field(default=100.0, ge=0.0, le=100.0)
 
 
 class SourceRef(BaseModel):
@@ -79,6 +101,9 @@ class AtomicClaim(BaseModel):
     credibility_tier: CredibilityTier
     status: EntryStatus = "active"
     as_of: str
+    jurisdiction: JurisdictionCode | None = None
+    stance: StanceType | None = None
+    quote_anchor: QuoteAnchor | None = None
 
 
 class GraphEdge(BaseModel):
@@ -187,3 +212,46 @@ class OnDemandRunConfig(BaseModel):
     max_items: int = Field(default=10, ge=1, le=100)
     publish: bool = False
     dry_run: bool = False
+
+
+class SupersessionProposal(BaseModel):
+    """Proposed status transition for an existing KB entry."""
+
+    target_entry_id: str
+    proposed_status: EntryStatus
+    reason: str
+    evidence_claim_ids: list[str] = Field(default_factory=list)
+
+
+class ExtractionResult(BaseModel):
+    """Structured output from LLM synthesis/extraction for a KB entry."""
+
+    entry: EntryFrontmatter
+    body_markdown: str
+    claims: list[AtomicClaim]
+    edges: list[GraphEdge] = Field(default_factory=list)
+    supersessions: list[SupersessionProposal] = Field(default_factory=list)
+
+
+class StanceDivergence(BaseModel):
+    """Non-contradictory divergence across distinct regulatory jurisdictions."""
+
+    subject_entity: str
+    predicate: str
+    jurisdictions: list[str]
+    stances: list[str]
+    claim_ids: list[str]
+    message: str
+
+
+class VerificationScorecard(BaseModel):
+    """Summary scorecard for grounding and conflict verification of a KB entry."""
+
+    entry_id: str
+    passed: bool
+    claims_total: int
+    claims_verified: int
+    claims_failed: list[str] = Field(default_factory=list)
+    contradictions_count: int = 0
+    divergences_count: int = 0
+    reasons: list[str] = Field(default_factory=list)

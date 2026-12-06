@@ -7,8 +7,15 @@ from datetime import date, datetime
 from pathlib import Path
 
 from pydantic import BaseModel
+from rapidfuzz import fuzz
 
-from pqc_kb.schemas import AtomicClaim, EntryFrontmatter, EntryStatus
+from pqc_kb.schemas import (
+    AtomicClaim,
+    EntryFrontmatter,
+    EntryStatus,
+    QuoteAnchor,
+    StanceDivergence,
+)
 
 
 class GroundingCheckResult(BaseModel):
@@ -52,6 +59,53 @@ def verify_quote_span(quote_span: str, snapshot_text: str) -> bool:
     if not norm_quote or not norm_snapshot:
         return False
     return norm_quote in norm_snapshot
+
+
+def align_quote_span(
+    quote_span: str,
+    snapshot_text: str,
+    *,
+    min_score: float = 95.0,
+    section_id: str | None = None,
+    page: int | None = None,
+) -> QuoteAnchor | None:
+    """Align `quote_span` against `snapshot_text` using exact match then fuzzy fallback.
+
+    Returns a `QuoteAnchor` if exact normalized substring matches (score 100.0) or if
+    `rapidfuzz.fuzz.partial_ratio_alignment` achieves `score >= min_score`; otherwise
+    fails closed and returns `None`.
+    """
+    norm_quote = normalize_whitespace(quote_span)
+    norm_snapshot = normalize_whitespace(snapshot_text)
+    if not norm_quote or not norm_snapshot:
+        return None
+
+    exact_idx = norm_snapshot.find(norm_quote)
+    if exact_idx != -1:
+        return QuoteAnchor(
+            section_id=section_id,
+            page=page,
+            char_start=exact_idx,
+            char_end=exact_idx + len(norm_quote),
+            match_score=100.0,
+        )
+
+    alignment = fuzz.partial_ratio_alignment(
+        norm_quote,
+        norm_snapshot,
+        score_cutoff=min_score,
+    )
+    if alignment is None or float(alignment.score) < min_score:
+        return None
+
+    score = min(100.0, max(0.0, round(float(alignment.score), 2)))
+    return QuoteAnchor(
+        section_id=section_id,
+        page=page,
+        char_start=int(alignment.dest_start),
+        char_end=int(alignment.dest_end),
+        match_score=score,
+    )
 
 
 def verify_claims_against_snapshots(
@@ -161,6 +215,73 @@ def detect_claim_contradictions(claims: list[AtomicClaim]) -> list[Contradiction
             )
 
     return warnings
+
+
+def classify_claim_conflicts(
+    claims: list[AtomicClaim],
+) -> tuple[list[ContradictionWarning], list[StanceDivergence]]:
+    """Separate true contradictions from jurisdictional stance divergences."""
+    grouped: dict[tuple[str, str], list[AtomicClaim]] = defaultdict(list)
+    for claim in claims:
+        if claim.status != "active":
+            continue
+        grouped[(claim.subject_entity, claim.predicate)].append(claim)
+
+    contradictions: list[ContradictionWarning] = []
+    divergences: list[StanceDivergence] = []
+
+    for (subject_entity, predicate), group in grouped.items():
+        distinct_texts = {normalize_whitespace(c.claim_text) for c in group}
+        if len(distinct_texts) <= 1:
+            continue
+
+        claim_ids = [c.claim_id for c in group]
+        all_have_jurisdiction = all(c.jurisdiction is not None for c in group)
+        jurisdictions = list(
+            dict.fromkeys(c.jurisdiction for c in group if c.jurisdiction is not None)
+        )
+
+        # Check whether each jurisdiction is internally consistent when all have jurisdictions.
+        per_jurisdiction_consistent = True
+        if all_have_jurisdiction:
+            by_jur: dict[str, set[str]] = defaultdict(set)
+            for c in group:
+                if c.jurisdiction is not None:
+                    by_jur[c.jurisdiction].add(normalize_whitespace(c.claim_text))
+            per_jurisdiction_consistent = all(len(texts) == 1 for texts in by_jur.values())
+
+        if all_have_jurisdiction and len(jurisdictions) > 1 and per_jurisdiction_consistent:
+            stances = list(dict.fromkeys(c.stance for c in group if c.stance is not None))
+            divergences.append(
+                StanceDivergence(
+                    subject_entity=subject_entity,
+                    predicate=predicate,
+                    jurisdictions=jurisdictions,
+                    stances=stances,
+                    claim_ids=claim_ids,
+                    message=(
+                        f"Jurisdictional stance divergence for ({subject_entity}, {predicate}) "
+                        f"across {', '.join(jurisdictions)}"
+                    ),
+                )
+            )
+        else:
+            entry_ids = list(dict.fromkeys(c.entry_id for c in group))
+            contradictions.append(
+                ContradictionWarning(
+                    subject_entity=subject_entity,
+                    predicate=predicate,
+                    claim_ids=claim_ids,
+                    entry_ids=entry_ids,
+                    message=(
+                        f"Conflicting active claims for ({subject_entity}, {predicate}): "
+                        f"{len(distinct_texts)} distinct claim_text values across "
+                        f"{len(group)} claims"
+                    ),
+                )
+            )
+
+    return contradictions, divergences
 
 
 def detect_stale_entries(

@@ -19,11 +19,20 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+curate = [
+    "beautifulsoup4>=4.12",
+    "pypdf>=5.0",
+    "rapidfuzz>=3.10",
+    "tenacity>=9.0",
+]
 index = [
     "fastembed>=0.4",
     "huggingface-hub>=0.26",
     "pyarrow>=18.0",
     "sqlite-vec>=0.1.6",
+]
+mcp = [
+    "mcp>=1.2",
 ]
 
 [dependency-groups]
@@ -38,6 +47,7 @@ dev = [
 
 [project.scripts]
 pqc-kb = "pqc_kb.cli:app"
+pqc-kb-mcp = "pqc_kb.mcp_server:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pqc_kb"]
