@@ -232,6 +232,10 @@ export function App() {
     await executePqcArgs(["scan", "repo", "."]);
   }
 
+  async function handleGenerateRoadmap() {
+    await executePqcArgs(["roadmap", "."]);
+  }
+
   async function handleTriggerWorkflow(workflow: WorkflowName) {
     setRunning(true);
     const inputs: Record<string, string> =
@@ -543,6 +547,14 @@ export function App() {
                 onClick={() => void handleScanRepo()}
               >
                 {"Scan Repo -> CBOM"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={running}
+                onClick={() => void handleGenerateRoadmap()}
+              >
+                Generate Roadmap
               </button>
             </div>
           </div>

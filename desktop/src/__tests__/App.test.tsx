@@ -199,6 +199,15 @@ describe("App UI", () => {
         "[mock] uv run pqc-kb scan repo .",
       );
     });
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate Roadmap" }));
+
+    await waitFor(() => {
+      const logBox = screen.getByLabelText("Execution Log");
+      expect(logBox.textContent).toContain(
+        "[mock] uv run pqc-kb roadmap .",
+      );
+    });
   });
 
   it("includes config/cbom_rules.yaml in Config & Registry selector", async () => {

@@ -7,7 +7,13 @@ from typing import Annotated, cast, get_args
 import typer
 from pydantic import ValidationError
 
-from pqc_kb.cbom import ComplianceProfile, analyze_cbom_dict, analyze_cbom_file
+from pqc_kb.cbom import (
+    CBOMAnalysisReport,
+    ComplianceProfile,
+    analyze_cbom_dict,
+    analyze_cbom_file,
+    generate_migration_roadmap,
+)
 from pqc_kb.index.build import build_index
 from pqc_kb.index.hf_sync import sync_to_huggingface
 from pqc_kb.loader import load_ralph_state, load_source_registry, validate_repo
@@ -16,7 +22,13 @@ from pqc_kb.ralph.audit import run_audit
 from pqc_kb.ralph.curate import run_curate
 from pqc_kb.retrieval.engine import RetrievalEngine, sync_from_github_release
 from pqc_kb.retrieval.qa import answer_grounded_question
-from pqc_kb.scan import scan_repo_to_cbom, scan_tls_to_cbom
+from pqc_kb.scan import (
+    FailOnLevel,
+    cbom_report_to_sarif,
+    scan_repo_to_cbom,
+    scan_tls_to_cbom,
+    should_fail_gate,
+)
 from pqc_kb.schemas import CredibilityTier, EntryDomain, OnDemandRunConfig, RunMode
 from pqc_kb.verify.manifest import verify_kb_manifest, write_kb_manifest
 from pqc_kb.watch.runner import run_watch
@@ -57,6 +69,7 @@ app.add_typer(scan_app, name="scan")
 _VALID_CBOM_PROFILES: tuple[str, ...] = get_args(ComplianceProfile)
 _VALID_DOMAINS: tuple[str, ...] = get_args(EntryDomain)
 _VALID_TIERS: tuple[str, ...] = get_args(CredibilityTier)
+_VALID_FAIL_ON_LEVELS: tuple[str, ...] = get_args(FailOnLevel)
 
 
 @app.command()
@@ -564,7 +577,7 @@ def _echo_scan_report(
     profile: str,
     cbom_out: Path | None,
     root: Path,
-) -> None:
+) -> CBOMAnalysisReport:
     """Analyze a scanned CBOM dictionary, print readiness summary, and optionally write JSON."""
     if profile not in _VALID_CBOM_PROFILES:
         typer.echo(
@@ -595,6 +608,8 @@ def _echo_scan_report(
         cbom_out.parent.mkdir(parents=True, exist_ok=True)
         cbom_out.write_text(json.dumps(cbom_dict, indent=2) + "\n", encoding="utf-8")
 
+    return report
+
 
 @scan_app.command("repo")
 def scan_repo(
@@ -615,6 +630,20 @@ def scan_repo(
         Path | None,
         typer.Option("--cbom-out", help="Optional path to write CycloneDX 1.6 CBOM JSON."),
     ] = None,
+    sarif_out: Annotated[
+        Path | None,
+        typer.Option("--sarif-out", help="Optional path to write SARIF 2.1.0 JSON."),
+    ] = None,
+    fail_on: Annotated[
+        str,
+        typer.Option(
+            "--fail-on",
+            help=(
+                "Exit with code 1 if non-compliant findings meet threshold: "
+                "none, critical, high, medium."
+            ),
+        ),
+    ] = "none",
     root: Annotated[
         Path,
         typer.Option("--root", help="Repository root directory."),
@@ -627,6 +656,12 @@ def scan_repo(
             err=True,
         )
         raise typer.Exit(code=2)
+    if fail_on not in _VALID_FAIL_ON_LEVELS:
+        typer.echo(
+            f"Invalid fail-on '{fail_on}'. Expected one of: {', '.join(_VALID_FAIL_ON_LEVELS)}",
+            err=True,
+        )
+        raise typer.Exit(code=2)
 
     try:
         cbom_dict = scan_repo_to_cbom(path)
@@ -634,7 +669,19 @@ def scan_repo(
         typer.echo(f"Scan repo error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
 
-    _echo_scan_report(cbom_dict, profile=profile, cbom_out=cbom_out, root=root)
+    report = _echo_scan_report(cbom_dict, profile=profile, cbom_out=cbom_out, root=root)
+
+    if sarif_out is not None:
+        sarif_doc = cbom_report_to_sarif(report, cbom_dict)
+        sarif_out.parent.mkdir(parents=True, exist_ok=True)
+        sarif_out.write_text(json.dumps(sarif_doc, indent=2) + "\n", encoding="utf-8")
+
+    if should_fail_gate(report, cast(FailOnLevel, fail_on)):
+        typer.echo(
+            f"CI gate failed: non-compliant findings meet or exceed fail-on={fail_on}.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
 
 
 @scan_app.command("tls")
@@ -734,3 +781,59 @@ def ask(
         typer.echo(f"Citations ({len(result.citations)}):")
         for claim in result.citations:
             typer.echo(f"  - [{claim.claim_id}] ({claim.credibility_tier}) {claim.claim_text}")
+
+
+@app.command()
+def roadmap(
+    path: Annotated[
+        Path,
+        typer.Argument(help="CycloneDX 1.6+ CBOM JSON file OR repository directory to scan."),
+    ],
+    profile: Annotated[
+        str,
+        typer.Option(
+            "--profile",
+            help=(
+                "Compliance profile: nist_ir_8547, nsa_cnsa_2_0, eu_bsi_hybrid, in_rbi_readiness."
+            ),
+        ),
+    ] = "nist_ir_8547",
+    md_out: Annotated[
+        Path | None,
+        typer.Option("--md-out", help="Optional path to write the Markdown migration roadmap."),
+    ] = None,
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory."),
+    ] = Path("."),
+) -> None:
+    """Generate a phased 2026-2035 PQC migration roadmap from a CBOM JSON file or repository."""
+    if profile not in _VALID_CBOM_PROFILES:
+        typer.echo(
+            f"Invalid profile '{profile}'. Expected one of: {', '.join(_VALID_CBOM_PROFILES)}",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    parsed_profile = cast(ComplianceProfile, profile)
+    try:
+        if path.is_dir():
+            cbom_dict = scan_repo_to_cbom(path)
+            report = analyze_cbom_dict(cbom_dict, root=root, profile=parsed_profile)
+        elif path.is_file():
+            report = analyze_cbom_file(path, root=root, profile=parsed_profile)
+        else:
+            typer.echo(f"Path not found: {path}", err=True)
+            raise typer.Exit(code=2)
+    except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as exc:
+        typer.echo(f"Roadmap error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    migration_roadmap = generate_migration_roadmap(report)
+    typer.echo(migration_roadmap.markdown)
+    if md_out is not None:
+        md_out.parent.mkdir(parents=True, exist_ok=True)
+        content = migration_roadmap.markdown
+        if not content.endswith("\n"):
+            content += "\n"
+        md_out.write_text(content, encoding="utf-8")

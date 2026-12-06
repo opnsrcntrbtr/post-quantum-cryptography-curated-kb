@@ -394,3 +394,112 @@ def test_cli_ask_grounded_and_abstention() -> None:
         ["ask", "ML-KEM", "--domain", "not-a-domain", "--root", str(REPO_ROOT)],
     )
     assert bad_domain.exit_code == 2
+
+
+def test_cli_scan_repo_sarif_out_and_fail_on_gate(tmp_path: Path) -> None:
+    repo_dir = tmp_path / "vuln_repo"
+    repo_dir.mkdir()
+    (repo_dir / "legacy.py").write_text("ALG = 'RSA-2048'\nHASH = 'SHA-1'\n", encoding="utf-8")
+
+    sarif_out = tmp_path / "out" / "pqc-cbom.sarif"
+    gated = runner.invoke(
+        app,
+        [
+            "scan",
+            "repo",
+            str(repo_dir),
+            "--profile",
+            "nist_ir_8547",
+            "--sarif-out",
+            str(sarif_out),
+            "--fail-on",
+            "critical",
+            "--root",
+            str(REPO_ROOT),
+        ],
+    )
+    assert gated.exit_code == 1, gated.output
+    assert "CI gate failed" in gated.output
+    assert sarif_out.is_file()
+    sarif_doc = json.loads(sarif_out.read_text(encoding="utf-8"))
+    assert sarif_doc["version"] == "2.1.0"
+    assert len(sarif_doc["runs"][0]["results"]) >= 1
+
+    not_gated = runner.invoke(
+        app,
+        [
+            "scan",
+            "repo",
+            str(repo_dir),
+            "--fail-on",
+            "none",
+            "--root",
+            str(REPO_ROOT),
+        ],
+    )
+    assert not_gated.exit_code == 0, not_gated.output
+
+    bad_fail_on = runner.invoke(
+        app,
+        ["scan", "repo", str(repo_dir), "--fail-on", "bogus", "--root", str(REPO_ROOT)],
+    )
+    assert bad_fail_on.exit_code == 2
+
+
+def test_cli_roadmap_directory_and_cbom_file(tmp_path: Path) -> None:
+    repo_dir = tmp_path / "app_repo"
+    repo_dir.mkdir()
+    (repo_dir / "crypto.py").write_text(
+        "TLS_SIG = 'RSA-2048'\nKEX = 'X25519MLKEM768'\n",
+        encoding="utf-8",
+    )
+    md_out = tmp_path / "docs" / "roadmap.md"
+
+    dir_res = runner.invoke(
+        app,
+        [
+            "roadmap",
+            str(repo_dir),
+            "--profile",
+            "nist_ir_8547",
+            "--md-out",
+            str(md_out),
+            "--root",
+            str(REPO_ROOT),
+        ],
+    )
+    assert dir_res.exit_code == 0, dir_res.output
+    assert "2026-2035" in dir_res.output or "Migration Roadmap" in dir_res.output
+    assert md_out.is_file()
+    assert "RSA-2048" in md_out.read_text(encoding="utf-8")
+
+    cbom_file = tmp_path / "cbom.json"
+    cbom_file.write_text(
+        json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.6",
+                "components": [
+                    {
+                        "type": "cryptographic-asset",
+                        "name": "ECDSA-P256",
+                        "cryptoProperties": {"assetType": "algorithm"},
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    file_res = runner.invoke(
+        app,
+        [
+            "roadmap",
+            str(cbom_file),
+            "--profile",
+            "nsa_cnsa_2_0",
+            "--root",
+            str(REPO_ROOT),
+        ],
+    )
+    assert file_res.exit_code == 0, file_res.output
+    assert "ECDSA-P256" in file_res.output

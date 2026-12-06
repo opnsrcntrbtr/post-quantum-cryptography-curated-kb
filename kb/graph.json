@@ -224,6 +224,83 @@
       "relation": "migrates_from",
       "entry_id": "nist-nccoe-pqc-migration-playbook",
       "as_of": "2026-12-06"
+    },
+    {
+      "source": "kyberslash-timing-side-channel",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "kyberslash-timing-side-channel",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "kyberslash-timing-side-channel",
+      "target": "oqs-liboqs-provider",
+      "relation": "references",
+      "entry_id": "kyberslash-timing-side-channel",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "sike-sidh-classical-break",
+      "target": "sike-sidh",
+      "relation": "breaks",
+      "entry_id": "sike-sidh-classical-break",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "sike-sidh-classical-break",
+      "target": "bsi-tr-02102-anssi-hybrid",
+      "relation": "references",
+      "entry_id": "sike-sidh-classical-break",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nist-fips-206-fn-dsa-falcon",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "references",
+      "entry_id": "nist-fips-206-fn-dsa-falcon",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nist-fips-206-fn-dsa-falcon",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "nist-fips-206-fn-dsa-falcon",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nsa-cnsa-2-0",
+      "target": "nist-sp-800-208-lms-xmss",
+      "relation": "mandates",
+      "entry_id": "nist-sp-800-208-lms-xmss",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nist-sp-800-208-lms-xmss",
+      "target": "nist-fips-205-slh-dsa",
+      "relation": "references",
+      "entry_id": "nist-sp-800-208-lms-xmss",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "frodokem-classic-mceliece",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "frodokem-classic-mceliece",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "bsi-tr-02102-anssi-hybrid",
+      "target": "frodokem-classic-mceliece",
+      "relation": "references",
+      "entry_id": "frodokem-classic-mceliece",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "oqs-liboqs-provider",
+      "target": "frodokem-classic-mceliece",
+      "relation": "implements",
+      "entry_id": "frodokem-classic-mceliece",
+      "as_of": "2026-12-06"
     }
   ]
 }

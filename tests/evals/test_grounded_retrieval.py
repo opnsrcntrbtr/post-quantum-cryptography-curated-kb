@@ -92,6 +92,31 @@ GOLDEN_QUERIES: list[tuple[str, str, str]] = [
         "nist-nccoe-pqc-migration-playbook",
         "clm-nccoe-001",
     ),
+    (
+        "KyberSlash1 KyberSlash2 division timing side-channel poly_tomsg poly_compress",
+        "kyberslash-timing-side-channel",
+        "clm-kyberslash-001",
+    ),
+    (
+        "Castryck-Decru SIKE SIDH classical break Kani reducibility torsion points",
+        "sike-sidh-classical-break",
+        "clm-sike-001",
+    ),
+    (
+        "NIST FIPS 206 FN-DSA FALCON draft compact NTRU lattice signature fixed-point",
+        "nist-fips-206-fn-dsa-falcon",
+        "clm-fips206-001",
+    ),
+    (
+        "NIST SP 800-208 LMS HSS XMSS stateful hash-based firmware signing CNSA 2.0",
+        "nist-sp-800-208-lms-xmss",
+        "clm-sp800208-001",
+    ),
+    (
+        "FrodoKEM Classic McEliece ISO 18033-2 BSI TR-02102-1 conservative KEM",
+        "frodokem-classic-mceliece",
+        "clm-frodomc-001",
+    ),
 ]
 
 

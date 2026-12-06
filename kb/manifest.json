@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "as_of": "2026-12-06T11:31:21Z",
-  "root_sha256": "8c43658485a67b285b7808c4d1708f171eef91d2a24a1a828f00227281c8897e",
-  "file_count": 22,
+  "as_of": "2026-12-06T11:50:57Z",
+  "root_sha256": "c68de226490f2ff2e23c082d7442d3f32f0f0c5a3fc5be4bda2dadfde0fcf35b",
+  "file_count": 27,
   "files": [
     {
       "path": "config/cbom_rules.yaml",
@@ -21,8 +21,23 @@
     },
     {
       "path": "kb/claims.jsonl",
-      "sha256": "ef29eba6198b6906530e96fb4d6f51e8c5c014316ed6975aed8f3f9cf319d63a",
-      "size_bytes": 29125
+      "sha256": "00454fc6db366985afdb074e724d3027be0dc010fcaa1417ba31cefc9e98f533",
+      "size_bytes": 38339
+    },
+    {
+      "path": "kb/entries/algorithms/frodokem-classic-mceliece.md",
+      "sha256": "1ab8f6e614e16683730b2d28de5ae0b2314b115b72beace1f00107d833a2bffa",
+      "size_bytes": 2672
+    },
+    {
+      "path": "kb/entries/algorithms/nist-fips-206-fn-dsa-falcon.md",
+      "sha256": "5756c3b870068d03d51f5e44467c5cc689a991c81e87b37b13608615b3ce243d",
+      "size_bytes": 2098
+    },
+    {
+      "path": "kb/entries/algorithms/nist-sp-800-208-lms-xmss.md",
+      "sha256": "8f4ff61c9b507e46b9cc0edbbfdb7c07215ef7f5d1981b1b841b311b4836bfb2",
+      "size_bytes": 2202
     },
     {
       "path": "kb/entries/compliance/bsi-tr-02102-anssi-hybrid.md",
@@ -105,9 +120,19 @@
       "size_bytes": 1964
     },
     {
+      "path": "kb/entries/vulnerabilities/kyberslash-timing-side-channel.md",
+      "sha256": "61ee1acadd799b70199c325c64648bc2de8704af660de187d2c8dbf2dce5b2b9",
+      "size_bytes": 2544
+    },
+    {
+      "path": "kb/entries/vulnerabilities/sike-sidh-classical-break.md",
+      "sha256": "18abb1928b48e469f3f5027ccca9eb5d8b314d0461f2ce113efb3e27c73b5f24",
+      "size_bytes": 2271
+    },
+    {
       "path": "kb/graph.json",
-      "sha256": "3232c99e26a74f2df5d76fcd0d7756f8a3f62d0dd0abd6d6bdde91cba5305056",
-      "size_bytes": 6392
+      "sha256": "c1cafcb93f810d398cb06c5fb0c0b8c9a068c598b310b412f8124eebbc6c8078",
+      "size_bytes": 8658
     },
     {
       "path": "sources/registry.yaml",

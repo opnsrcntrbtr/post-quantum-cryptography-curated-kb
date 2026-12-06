@@ -361,3 +361,45 @@ def test_ask_endpoint_grounded_and_abstention() -> None:
     empty_res = client.post("/api/ask", json={"question": "   "})
     assert empty_res.status_code == 422
 
+
+def test_roadmap_endpoint_and_explorer_ui() -> None:
+    payload = {
+        "profile": "nist_ir_8547",
+        "cbom": {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "components": [
+                {
+                    "type": "cryptographic-asset",
+                    "name": "RSA-2048",
+                    "cryptoProperties": {"assetType": "algorithm"},
+                },
+                {
+                    "type": "cryptographic-asset",
+                    "name": "X25519MLKEM768",
+                    "cryptoProperties": {"assetType": "algorithm"},
+                },
+            ],
+        },
+    }
+    res = client.post("/api/roadmap", json=payload)
+    assert res.status_code == 200
+    data = cast(dict[str, object], res.json())
+    assert data["profile"] == "nist_ir_8547"
+    assert data["total_assets"] == 2
+    assert data["readiness_score"] == 50
+    phases = cast(list[dict[str, object]], data["phases"])
+    assert len(phases) >= 1
+    assert "RSA-2048" in cast(str, data["markdown"])
+
+    invalid = client.post(
+        "/api/roadmap",
+        json={"profile": "invalid_profile", "cbom": {"components": []}},
+    )
+    assert invalid.status_code == 422
+
+    home_res = client.get("/")
+    assert home_res.status_code == 200
+    assert "Generate 2026-2035 Roadmap" in home_res.text
+    assert "/api/roadmap" in home_res.text
+

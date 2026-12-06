@@ -238,3 +238,40 @@ def test_ask_pqc_kb_mcp_tool(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(ValueError, match="Invalid domain"):
         mcp_server.ask_pqc_kb("ML-KEM", domain="invalid-domain")
+
+
+def test_generate_migration_roadmap_mcp_tool(monkeypatch: pytest.MonkeyPatch) -> None:
+    from typing import cast
+
+    monkeypatch.setenv("PQC_KB_ROOT", str(REPO_ROOT))
+    cbom_json = json.dumps(
+        {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "components": [
+                {
+                    "type": "cryptographic-asset",
+                    "name": "RSA-2048",
+                    "cryptoProperties": {"assetType": "algorithm"},
+                },
+                {
+                    "type": "cryptographic-asset",
+                    "name": "X25519MLKEM768",
+                    "cryptoProperties": {"assetType": "algorithm"},
+                },
+            ],
+        }
+    )
+    roadmap = mcp_server.generate_migration_roadmap_tool(cbom_json, profile="nist_ir_8547")
+    assert roadmap["profile"] == "nist_ir_8547"
+    assert roadmap["total_assets"] == 2
+    assert roadmap["readiness_score"] == 50
+    phases = roadmap["phases"]
+    assert isinstance(phases, list) and len(cast(list[object], phases)) >= 1
+    assert isinstance(roadmap["markdown"], str) and "RSA-2048" in roadmap["markdown"]
+
+    with pytest.raises(ValueError, match="Invalid profile"):
+        mcp_server.generate_migration_roadmap_tool(cbom_json, profile="bad_profile")
+
+    with pytest.raises(ValueError, match="JSON object"):
+        mcp_server.generate_migration_roadmap_tool("[]", profile="nist_ir_8547")

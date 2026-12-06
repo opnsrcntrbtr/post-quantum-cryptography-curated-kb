@@ -9,7 +9,7 @@ from typing import cast, get_args
 
 from mcp.server.mcpserver import MCPServer
 
-from pqc_kb.cbom import ComplianceProfile, analyze_cbom_dict
+from pqc_kb.cbom import ComplianceProfile, analyze_cbom_dict, generate_migration_roadmap
 from pqc_kb.ralph.audit import run_audit
 from pqc_kb.retrieval.engine import RetrievalEngine, sync_from_github_release
 from pqc_kb.retrieval.qa import answer_grounded_question
@@ -215,6 +215,25 @@ def ask_pqc_kb(
         domain=_parse_domain(domain),
         min_tier=_parse_tier(min_tier),
     ).model_dump()
+
+
+@mcp.tool()
+def generate_migration_roadmap_tool(
+    cbom_json: str,
+    profile: str = "nist_ir_8547",
+) -> dict[str, object]:
+    """Generate a phased 2026-2035 PQC migration roadmap from a CycloneDX 1.6+ CBOM JSON string."""
+    parsed_profile = _parse_profile(profile)
+    loaded: object = json.loads(cbom_json)
+    if not isinstance(loaded, dict):
+        raise ValueError("cbom_json must decode to a JSON object")
+    payload: dict[str, object] = {str(k): v for k, v in loaded.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType]
+    report = analyze_cbom_dict(
+        payload,
+        root=_resolve_root(),
+        profile=parsed_profile,
+    )
+    return generate_migration_roadmap(report).model_dump()
 
 
 def main() -> None:

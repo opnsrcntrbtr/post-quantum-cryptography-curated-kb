@@ -1,0 +1,70 @@
+name: PQC CBOM Scan
+
+on:
+  workflow_call:
+    inputs:
+      profile:
+        description: "Compliance profile (nist_ir_8547, nsa_cnsa_2_0, eu_bsi_hybrid, in_rbi_readiness)"
+        required: false
+        type: string
+        default: "nist_ir_8547"
+      fail_on:
+        description: "Fail gate severity threshold (none, critical, high, medium)"
+        required: false
+        type: string
+        default: "critical"
+      sarif_out:
+        description: "Output path for generated SARIF 2.1.0 file"
+        required: false
+        type: string
+        default: "pqc-cbom.sarif"
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Compliance profile (nist_ir_8547, nsa_cnsa_2_0, eu_bsi_hybrid, in_rbi_readiness)"
+        required: false
+        type: string
+        default: "nist_ir_8547"
+      fail_on:
+        description: "Fail gate severity threshold (none, critical, high, medium)"
+        required: false
+        type: string
+        default: "critical"
+      sarif_out:
+        description: "Output path for generated SARIF 2.1.0 file"
+        required: false
+        type: string
+        default: "pqc-cbom.sarif"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  pqc-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Run PQC CBOM scan
+        run: |
+          uv run pqc-kb scan repo . \
+            --profile "${{ inputs.profile || 'nist_ir_8547' }}" \
+            --sarif-out "${{ inputs.sarif_out || 'pqc-cbom.sarif' }}" \
+            --fail-on "${{ inputs.fail_on || 'critical' }}"
+
+      - name: Upload SARIF to GitHub Code Scanning
+        if: always() && hashFiles(inputs.sarif_out || 'pqc-cbom.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ inputs.sarif_out || 'pqc-cbom.sarif' }}
+          category: pqc-cbom

@@ -14,7 +14,13 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-from pqc_kb.cbom import CBOMAnalysisReport, ComplianceProfile, analyze_cbom_dict
+from pqc_kb.cbom import (
+    CBOMAnalysisReport,
+    ComplianceProfile,
+    MigrationRoadmap,
+    analyze_cbom_dict,
+    generate_migration_roadmap,
+)
 from pqc_kb.loader import (
     ParsedEntry,
     load_claims,
@@ -249,6 +255,17 @@ def analyze_cbom_endpoint(request: CBOMAnalyzeRequest) -> CBOMAnalysisReport:
         root=get_repo_root(),
         profile=request.profile,
     )
+
+
+@app.post("/api/roadmap", response_model=MigrationRoadmap)
+def roadmap_endpoint(request: CBOMAnalyzeRequest) -> MigrationRoadmap:
+    """Generate a phased 2026-2035 PQC migration roadmap from a CycloneDX CBOM payload."""
+    report = analyze_cbom_dict(
+        request.cbom,
+        root=get_repo_root(),
+        profile=request.profile,
+    )
+    return generate_migration_roadmap(report)
 
 
 @app.get("/api/manifest")
@@ -695,6 +712,9 @@ _EXPLORER_HTML = """<!DOCTYPE html>
         <button type="button" class="primary" onclick="runCBOMAnalysis()">
           Analyze CBOM
         </button>
+        <button type="button" id="cbom-roadmap-btn" onclick="runCBOMRoadmap()">
+          Generate 2026-2035 Roadmap
+        </button>
       </div>
       <section>
         <h2>CycloneDX 1.6+ CBOM JSON Input</h2>
@@ -711,6 +731,12 @@ _EXPLORER_HTML = """<!DOCTYPE html>
         <h2>CBOM PQC Readiness Report</h2>
         <div id="cbom-results" class="subtitle">
           Load a sample or paste a CycloneDX 1.6+ CBOM JSON and click Analyze CBOM.
+        </div>
+      </section>
+      <section>
+        <h2>2026-2035 Migration Roadmap</h2>
+        <div id="cbom-roadmap-results" class="subtitle">
+          Click Generate 2026-2035 Roadmap to view phased migration milestones.
         </div>
       </section>
     </div>
@@ -1261,6 +1287,88 @@ _EXPLORER_HTML = """<!DOCTYPE html>
         `;
       } catch (err) {
         container.innerHTML = '<div class="abstain-banner">Error analyzing CBOM.</div>';
+      }
+    }
+
+    async function runCBOMRoadmap() {
+      const raw = document.getElementById("cbom-input").value.trim();
+      const profile = document.getElementById("cbom-profile").value;
+      const container = document.getElementById("cbom-roadmap-results");
+      if (!raw) {
+        container.innerHTML =
+          '<div class="abstain-banner">' +
+          "Paste a CBOM JSON or click Load Sample CycloneDX 1.6 CBOM." +
+          "</div>";
+        return;
+      }
+      let cbomObj;
+      try {
+        cbomObj = JSON.parse(raw);
+      } catch (err) {
+        container.innerHTML = '<div class="abstain-banner">Invalid JSON in CBOM input.</div>';
+        return;
+      }
+      container.innerHTML = '<div class="subtitle">Generating 2026-2035 roadmap...</div>';
+      try {
+        const res = await fetch("/api/roadmap", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cbom: cbomObj, profile })
+        });
+        if (!res.ok) {
+          container.innerHTML =
+            `<div class="abstain-banner">Roadmap generation failed (HTTP ${res.status}).</div>`;
+          return;
+        }
+        const roadmap = await res.json();
+        const phases = roadmap.phases || [];
+        const cardsHtml = phases.map(phase => {
+          const assetsHtml = (phase.assets || []).map(a =>
+            `<span class="badge">${escapeHtml(a)}</span>`
+          ).join(" ") || '<span class="subtitle">No assets in this phase</span>';
+          const actionsHtml = (phase.actions || []).map(act =>
+            `<li>${escapeHtml(act)}</li>`
+          ).join("");
+          const kbHtml = (phase.kb_entry_ids || []).map(id => {
+            const safeId = escapeHtml(id);
+            return `<a href="#" onclick="openEntry('${safeId}'); return false;">${safeId}</a>`;
+          }).join(", ");
+          const phaseClass = phase.phase === "immediate_2026_2027"
+            ? "bad"
+            : (phase.phase === "compliant" ? "ok" : "warn");
+          const phaseHeaderStyle =
+            "display:flex; justify-content:space-between; " +
+            "align-items:center; gap:0.5rem; flex-wrap:wrap;";
+          const actionsListHtml = actionsHtml
+            ? `<ul style="margin:0.5rem 0 0.25rem 1.25rem; font-size:0.85rem;">${actionsHtml}</ul>`
+            : "";
+          const kbLineHtml = kbHtml
+            ? `<div class="subtitle" style="margin-top:0.35rem;">KB References: ${kbHtml}</div>`
+            : "";
+          return `
+            <div class="card" style="margin-bottom:0.75rem;">
+              <div style="${phaseHeaderStyle}">
+                <strong>${escapeHtml(phase.title)}</strong>
+                <span class="pill ${phaseClass}">${escapeHtml(phase.deadline)}</span>
+              </div>
+              <div style="margin-top:0.5rem;">${assetsHtml}</div>
+              ${actionsListHtml}
+              ${kbLineHtml}
+            </div>
+          `;
+        }).join("");
+        const emptyPhases = '<div class="subtitle">No roadmap phases generated.</div>';
+        container.innerHTML = `
+          <div class="health-bar" style="margin-bottom:0.75rem;">
+            <span class="pill">as_of: ${escapeHtml(roadmap.as_of)}</span>
+            <span class="pill">profile: ${escapeHtml(roadmap.profile)}</span>
+            <span class="pill">readiness: ${escapeHtml(roadmap.readiness_score)}/100</span>
+            <span class="pill">assets: ${escapeHtml(roadmap.total_assets)}</span>
+          </div>
+          <div class="card-grid">${cardsHtml || emptyPhases}</div>
+        `;
+      } catch (err) {
+        container.innerHTML = '<div class="abstain-banner">Error generating roadmap.</div>';
       }
     }
 
