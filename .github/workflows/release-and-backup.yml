@@ -44,9 +44,12 @@ jobs:
             dist/index/parquet/*.parquet
 
       - name: Sync Parquet and KB to Hugging Face Datasets
-        if: ${{ secrets.HF_TOKEN != '' && vars.HF_DATASET_REPO != '' }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_DATASET_REPO: ${{ vars.HF_DATASET_REPO }}
         run: |
-          uv run pqc-kb index sync-hf --parquet-dir dist/index/parquet --kb-dir kb
+          if [ -n "$HF_TOKEN" ] && [ -n "$HF_DATASET_REPO" ]; then
+            uv run pqc-kb index sync-hf --parquet-dir dist/index/parquet --kb-dir kb
+          else
+            echo "Skipping HF sync (HF_TOKEN or HF_DATASET_REPO not set)"
+          fi
