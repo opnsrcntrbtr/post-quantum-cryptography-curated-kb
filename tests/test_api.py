@@ -26,6 +26,7 @@ def test_explorer_home_renders_html() -> None:
     assert "Entries &amp; Citations" in body
     assert "Lineage Graph" in body
     assert "CBOM Readiness" in body
+    assert "Grounded Q&amp;A" in body
     assert "/api/health" in body
     assert "/api/entries" in body
     assert "/api/search" in body
@@ -33,6 +34,7 @@ def test_explorer_home_renders_html() -> None:
     assert "/api/lineage" in body
     assert "/api/graph" in body
     assert "/api/cbom/analyze" in body
+    assert "/api/ask" in body
 
 
 def test_health_endpoint() -> None:
@@ -332,4 +334,30 @@ def test_manifest_endpoint_missing_and_present(
     assert present_manifest["root_sha256"] == written.root_sha256
     assert present_verif["ok"] is True
     assert present_verif["expected_root_sha256"] == written.root_sha256
+
+
+def test_ask_endpoint_grounded_and_abstention() -> None:
+    hit_res = client.post(
+        "/api/ask",
+        json={"question": "What does FIPS 203 standardize?", "domain": "standards"},
+    )
+    assert hit_res.status_code == 200
+    hit_data = cast(dict[str, object], hit_res.json())
+    assert hit_data["abstain"] is False
+    assert hit_data["mode"] == "extractive"
+    citations = cast(list[dict[str, object]], hit_data["citations"])
+    assert len(citations) >= 1
+    assert "ML-KEM" in cast(str, hit_data["answer"])
+
+    abstain_res = client.post(
+        "/api/ask",
+        json={"question": "xylophone banana unicorns"},
+    )
+    assert abstain_res.status_code == 200
+    abstain_data = cast(dict[str, object], abstain_res.json())
+    assert abstain_data["abstain"] is True
+    assert abstain_data["mode"] == "abstained"
+
+    empty_res = client.post("/api/ask", json={"question": "   "})
+    assert empty_res.status_code == 422
 

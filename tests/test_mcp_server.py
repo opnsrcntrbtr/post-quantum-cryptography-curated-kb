@@ -198,3 +198,43 @@ def test_verify_kb_integrity_mcp_tool(
     verified = mcp_server.verify_kb_integrity()
     assert verified["ok"] is True
     assert verified["mismatched_files"] == []
+
+
+def test_scan_repo_crypto_mcp_tool(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("PQC_KB_ROOT", str(REPO_ROOT))
+    target_dir = tmp_path / "repo"
+    target_dir.mkdir()
+    (target_dir / "crypto.py").write_text("KEY_EXCHANGE = 'X25519MLKEM768'\n", encoding="utf-8")
+
+    payload = mcp_server.scan_repo_crypto(str(target_dir), profile="nist_ir_8547")
+    cbom = payload["cbom"]
+    report = payload["report"]
+    assert isinstance(cbom, dict)
+    assert isinstance(report, dict)
+    assert cbom["bomFormat"] == "CycloneDX"
+    assert report["readiness_score"] == 100
+    assert report["total_crypto_assets"] == 1
+
+    with pytest.raises(ValueError, match="Invalid profile"):
+        mcp_server.scan_repo_crypto(str(target_dir), profile="bad_profile")
+
+
+def test_ask_pqc_kb_mcp_tool(monkeypatch: pytest.MonkeyPatch) -> None:
+    from typing import cast
+
+    monkeypatch.setenv("PQC_KB_ROOT", str(REPO_ROOT))
+    answered = mcp_server.ask_pqc_kb("What does FIPS 203 standardize?", domain="standards")
+    assert answered["abstain"] is False
+    assert answered["mode"] == "extractive"
+    citations = answered["citations"]
+    assert isinstance(citations, list) and len(cast(list[object], citations)) >= 1
+
+    abstained = mcp_server.ask_pqc_kb("xylophone banana unicorns")
+    assert abstained["abstain"] is True
+    assert abstained["mode"] == "abstained"
+
+    with pytest.raises(ValueError, match="Invalid domain"):
+        mcp_server.ask_pqc_kb("ML-KEM", domain="invalid-domain")

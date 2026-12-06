@@ -9,6 +9,7 @@ use tauri::Emitter;
 
 const ALLOWED_SUBCOMMANDS: &[&str] = &[
     "validate", "info", "run", "index", "query", "verify", "lineage", "sync", "cbom", "manifest",
+    "scan", "ask",
 ];
 
 const ALLOWED_CONFIG_PATHS: &[&str] = &[
@@ -434,6 +435,8 @@ mod tests {
     fn subcommand_allowlist_includes_cbom_and_manifest() {
         assert!(ALLOWED_SUBCOMMANDS.contains(&"cbom"));
         assert!(ALLOWED_SUBCOMMANDS.contains(&"manifest"));
+        assert!(ALLOWED_SUBCOMMANDS.contains(&"scan"));
+        assert!(ALLOWED_SUBCOMMANDS.contains(&"ask"));
         assert!(!ALLOWED_SUBCOMMANDS.contains(&"rm"));
     }
 

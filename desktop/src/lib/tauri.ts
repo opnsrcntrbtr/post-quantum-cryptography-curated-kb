@@ -188,6 +188,10 @@ export async function runPqcCommand(
     detail = "CBOM analysis completed cleanly (0 critical findings).";
   } else if (args[0] === "manifest" && args[1] === "verify") {
     detail = "Manifest verification passed cleanly.";
+  } else if (args[0] === "scan") {
+    detail = "CBOM scan completed cleanly (score=100/100, findings=0).";
+  } else if (args[0] === "ask") {
+    detail = "Grounded Q&A completed cleanly.";
   }
   return {
     exit_code: 0,

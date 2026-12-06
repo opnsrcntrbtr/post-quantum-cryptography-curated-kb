@@ -12,6 +12,8 @@ from mcp.server.mcpserver import MCPServer
 from pqc_kb.cbom import ComplianceProfile, analyze_cbom_dict
 from pqc_kb.ralph.audit import run_audit
 from pqc_kb.retrieval.engine import RetrievalEngine, sync_from_github_release
+from pqc_kb.retrieval.qa import answer_grounded_question
+from pqc_kb.scan import scan_repo_to_cbom
 from pqc_kb.schemas import CredibilityTier, EntryDomain, OnDemandRunConfig
 from pqc_kb.verify.manifest import verify_kb_manifest
 from pqc_kb.watch.runner import run_watch
@@ -177,6 +179,42 @@ def analyze_cbom(
 def verify_kb_integrity() -> dict[str, object]:
     """Verify KB, config, and source registry files against `kb/manifest.json`."""
     return verify_kb_manifest(_resolve_root()).model_dump()
+
+
+@mcp.tool()
+def scan_repo_crypto(
+    path: str,
+    profile: str = "nist_ir_8547",
+) -> dict[str, object]:
+    """Scan a repository directory into a CycloneDX 1.6 CBOM and analyze PQC readiness."""
+    parsed_profile = _parse_profile(profile)
+    raw_path = Path(path)
+    target = raw_path if raw_path.is_absolute() else _resolve_root() / raw_path
+    cbom = scan_repo_to_cbom(target)
+    report = analyze_cbom_dict(
+        cbom,
+        root=_resolve_root(),
+        profile=parsed_profile,
+    )
+    return {
+        "cbom": cbom,
+        "report": report.model_dump(),
+    }
+
+
+@mcp.tool()
+def ask_pqc_kb(
+    question: str,
+    domain: str | None = None,
+    min_tier: str | None = None,
+) -> dict[str, object]:
+    """Answer a PQC question grounded in verified KB claims with citations or abstention."""
+    return answer_grounded_question(
+        question,
+        root=_resolve_root(),
+        domain=_parse_domain(domain),
+        min_tier=_parse_tier(min_tier),
+    ).model_dump()
 
 
 def main() -> None:

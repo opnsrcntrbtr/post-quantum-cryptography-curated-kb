@@ -7,7 +7,7 @@ from typing import Annotated, cast, get_args
 import typer
 from pydantic import ValidationError
 
-from pqc_kb.cbom import ComplianceProfile, analyze_cbom_file
+from pqc_kb.cbom import ComplianceProfile, analyze_cbom_dict, analyze_cbom_file
 from pqc_kb.index.build import build_index
 from pqc_kb.index.hf_sync import sync_to_huggingface
 from pqc_kb.loader import load_ralph_state, load_source_registry, validate_repo
@@ -15,6 +15,8 @@ from pqc_kb.locking import LockAcquisitionError
 from pqc_kb.ralph.audit import run_audit
 from pqc_kb.ralph.curate import run_curate
 from pqc_kb.retrieval.engine import RetrievalEngine, sync_from_github_release
+from pqc_kb.retrieval.qa import answer_grounded_question
+from pqc_kb.scan import scan_repo_to_cbom, scan_tls_to_cbom
 from pqc_kb.schemas import CredibilityTier, EntryDomain, OnDemandRunConfig, RunMode
 from pqc_kb.verify.manifest import verify_kb_manifest, write_kb_manifest
 from pqc_kb.watch.runner import run_watch
@@ -45,7 +47,16 @@ manifest_app = typer.Typer(
 )
 app.add_typer(manifest_app, name="manifest")
 
+scan_app = typer.Typer(
+    name="scan",
+    help="Scan repos or TLS endpoints into CycloneDX 1.6 CBOMs.",
+    no_args_is_help=True,
+)
+app.add_typer(scan_app, name="scan")
+
 _VALID_CBOM_PROFILES: tuple[str, ...] = get_args(ComplianceProfile)
+_VALID_DOMAINS: tuple[str, ...] = get_args(EntryDomain)
+_VALID_TIERS: tuple[str, ...] = get_args(CredibilityTier)
 
 
 @app.command()
@@ -545,3 +556,181 @@ def manifest_verify(
         typer.echo(f"EXTRA: {', '.join(result.extra_files)}", err=True)
     if not result.ok:
         raise typer.Exit(code=1)
+
+
+def _echo_scan_report(
+    cbom_dict: dict[str, object],
+    *,
+    profile: str,
+    cbom_out: Path | None,
+    root: Path,
+) -> None:
+    """Analyze a scanned CBOM dictionary, print readiness summary, and optionally write JSON."""
+    if profile not in _VALID_CBOM_PROFILES:
+        typer.echo(
+            f"Invalid profile '{profile}'. Expected one of: {', '.join(_VALID_CBOM_PROFILES)}",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    report = analyze_cbom_dict(
+        cbom_dict,
+        root=root,
+        profile=cast(ComplianceProfile, profile),
+    )
+    typer.echo(
+        f"CBOM Readiness ({report.profile}): score={report.readiness_score}/100, "
+        f"assets={report.total_crypto_assets}, findings={len(report.findings)}, "
+        f"quantum_safe={report.quantum_safe_count}, vulnerable={report.vulnerable_count}"
+    )
+    for finding in report.findings:
+        status_tag = "COMPLIANT" if finding.compliant else "NON-COMPLIANT"
+        deadline_suffix = f" [deadline: {finding.deadline}]" if finding.deadline else ""
+        typer.echo(
+            f"  - [{status_tag}] {finding.asset_name} ({finding.algorithm}, "
+            f"risk={finding.quantum_risk}){deadline_suffix} -> {finding.migration_target}"
+        )
+
+    if cbom_out is not None:
+        cbom_out.parent.mkdir(parents=True, exist_ok=True)
+        cbom_out.write_text(json.dumps(cbom_dict, indent=2) + "\n", encoding="utf-8")
+
+
+@scan_app.command("repo")
+def scan_repo(
+    path: Annotated[
+        Path,
+        typer.Argument(help="Repository directory path to scan."),
+    ],
+    profile: Annotated[
+        str,
+        typer.Option(
+            "--profile",
+            help=(
+                "Compliance profile: nist_ir_8547, nsa_cnsa_2_0, eu_bsi_hybrid, in_rbi_readiness."
+            ),
+        ),
+    ] = "nist_ir_8547",
+    cbom_out: Annotated[
+        Path | None,
+        typer.Option("--cbom-out", help="Optional path to write CycloneDX 1.6 CBOM JSON."),
+    ] = None,
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory."),
+    ] = Path("."),
+) -> None:
+    """Scan a repository directory into a CycloneDX 1.6 CBOM and analyze PQC readiness."""
+    if profile not in _VALID_CBOM_PROFILES:
+        typer.echo(
+            f"Invalid profile '{profile}'. Expected one of: {', '.join(_VALID_CBOM_PROFILES)}",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    try:
+        cbom_dict = scan_repo_to_cbom(path)
+    except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as exc:
+        typer.echo(f"Scan repo error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    _echo_scan_report(cbom_dict, profile=profile, cbom_out=cbom_out, root=root)
+
+
+@scan_app.command("tls")
+def scan_tls(
+    host: Annotated[
+        str,
+        typer.Argument(help="TLS hostname to probe."),
+    ],
+    port: Annotated[
+        int,
+        typer.Option("--port", help="TLS port to connect to."),
+    ] = 443,
+    profile: Annotated[
+        str,
+        typer.Option(
+            "--profile",
+            help=(
+                "Compliance profile: nist_ir_8547, nsa_cnsa_2_0, eu_bsi_hybrid, in_rbi_readiness."
+            ),
+        ),
+    ] = "nist_ir_8547",
+    cbom_out: Annotated[
+        Path | None,
+        typer.Option("--cbom-out", help="Optional path to write CycloneDX 1.6 CBOM JSON."),
+    ] = None,
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory."),
+    ] = Path("."),
+) -> None:
+    """Probe a TLS endpoint into a CycloneDX 1.6 CBOM and analyze PQC readiness."""
+    if profile not in _VALID_CBOM_PROFILES:
+        typer.echo(
+            f"Invalid profile '{profile}'. Expected one of: {', '.join(_VALID_CBOM_PROFILES)}",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    try:
+        cbom_dict = scan_tls_to_cbom(host, port)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Scan TLS error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    _echo_scan_report(cbom_dict, profile=profile, cbom_out=cbom_out, root=root)
+
+
+@app.command()
+def ask(
+    question: Annotated[
+        str,
+        typer.Argument(help="Natural-language PQC question to answer from grounded KB claims."),
+    ],
+    domain: Annotated[
+        str | None,
+        typer.Option("--domain", help="Optional domain filter."),
+    ] = None,
+    min_tier: Annotated[
+        str | None,
+        typer.Option("--min-tier", help="Optional minimum credibility tier (T1, T4, T3, T2)."),
+    ] = None,
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory."),
+    ] = Path("."),
+) -> None:
+    """Answer a PQC question grounded in verified KB claims with inline citations."""
+    if domain is not None and domain not in _VALID_DOMAINS:
+        typer.echo(
+            f"Invalid domain '{domain}'. Expected one of: {', '.join(_VALID_DOMAINS)}",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+    if min_tier is not None and min_tier not in _VALID_TIERS:
+        typer.echo(
+            f"Invalid min_tier '{min_tier}'. Expected one of: {', '.join(_VALID_TIERS)}",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    result = answer_grounded_question(
+        question,
+        root=root,
+        domain=cast(EntryDomain | None, domain),
+        min_tier=cast(CredibilityTier | None, min_tier),
+    )
+    if result.abstain:
+        typer.echo(f"Abstained: {result.abstain_reason or 'No matching grounded claims found.'}")
+        return
+
+    typer.echo(result.answer)
+    if result.divergences_noted:
+        typer.echo(f"Divergences ({len(result.divergences_noted)}):")
+        for msg in result.divergences_noted:
+            typer.echo(f"  - {msg}")
+    if result.citations:
+        typer.echo(f"Citations ({len(result.citations)}):")
+        for claim in result.citations:
+            typer.echo(f"  - [{claim.claim_id}] ({claim.credibility_tier}) {claim.claim_text}")

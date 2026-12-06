@@ -190,6 +190,15 @@ describe("App UI", () => {
         "[mock] uv run pqc-kb manifest verify",
       );
     });
+
+    fireEvent.click(screen.getByRole("button", { name: "Scan Repo -> CBOM" }));
+
+    await waitFor(() => {
+      const logBox = screen.getByLabelText("Execution Log");
+      expect(logBox.textContent).toContain(
+        "[mock] uv run pqc-kb scan repo .",
+      );
+    });
   });
 
   it("includes config/cbom_rules.yaml in Config & Registry selector", async () => {

@@ -28,6 +28,7 @@ from pqc_kb.retrieval import (
     RetrievalEngine,
     SearchResponse,
 )
+from pqc_kb.retrieval.qa import GroundedAnswer, answer_grounded_question
 from pqc_kb.schemas import (
     AtomicClaim,
     CredibilityTier,
@@ -217,6 +218,27 @@ class CBOMAnalyzeRequest(BaseModel):
 
     cbom: dict[str, object]
     profile: ComplianceProfile = "nist_ir_8547"
+
+
+class AskRequest(BaseModel):
+    """Request payload for grounded PQC question answering."""
+
+    question: str
+    domain: EntryDomain | None = None
+    min_tier: CredibilityTier | None = None
+
+
+@app.post("/api/ask", response_model=GroundedAnswer)
+def ask_endpoint(request: AskRequest) -> GroundedAnswer:
+    """Answer a PQC question grounded in verified KB claims with fail-closed abstention."""
+    if not request.question.strip():
+        raise HTTPException(status_code=422, detail="Question must not be empty")
+    return answer_grounded_question(
+        request.question,
+        root=get_repo_root(),
+        domain=request.domain,
+        min_tier=request.min_tier,
+    )
 
 
 @app.post("/api/cbom/analyze", response_model=CBOMAnalysisReport)
@@ -523,6 +545,9 @@ _EXPLORER_HTML = """<!DOCTYPE html>
     <button class="tab-btn" data-tab="cbom" onclick="switchTab('cbom')">
       CBOM Readiness
     </button>
+    <button class="tab-btn" data-tab="ask" onclick="switchTab('ask')">
+      Grounded Q&amp;A
+    </button>
   </nav>
 
   <main>
@@ -686,6 +711,39 @@ _EXPLORER_HTML = """<!DOCTYPE html>
         <h2>CBOM PQC Readiness Report</h2>
         <div id="cbom-results" class="subtitle">
           Load a sample or paste a CycloneDX 1.6+ CBOM JSON and click Analyze CBOM.
+        </div>
+      </section>
+    </div>
+
+    <div id="tab-ask" class="tab-panel">
+      <form id="ask-form" class="controls-inline">
+        <input
+          id="ask-input"
+          type="search"
+          placeholder="Ask a PQC question (e.g. Does NSA CNSA 2.0 allow hybrid key exchange?)..."
+        />
+        <select id="ask-domain-filter">
+          <option value="">All Domains</option>
+          <option value="standards">standards</option>
+          <option value="algorithms">algorithms</option>
+          <option value="implementations">implementations</option>
+          <option value="vulnerabilities">vulnerabilities</option>
+          <option value="compliance">compliance</option>
+          <option value="migration">migration</option>
+        </select>
+        <select id="ask-tier-filter">
+          <option value="">All Tiers</option>
+          <option value="T1">T1 (Standards / Regulators)</option>
+          <option value="T4">T4 (Peer-Reviewed)</option>
+          <option value="T3">T3 (OSS Libraries / Advisories)</option>
+          <option value="T2">T2 (Preprints / Blogs)</option>
+        </select>
+        <button type="submit" class="primary">Ask</button>
+      </form>
+      <section>
+        <h2>Grounded Answer &amp; Citations</h2>
+        <div id="ask-results" class="subtitle">
+          Ask a question above to get a citation-grounded answer or fail-closed abstention.
         </div>
       </section>
     </div>
@@ -1015,8 +1073,67 @@ _EXPLORER_HTML = """<!DOCTYPE html>
     document.getElementById("search-form").addEventListener("submit", runSearch);
     document.getElementById("verify-form").addEventListener("submit", runVerify);
     document.getElementById("lineage-form").addEventListener("submit", loadLineage);
+    document.getElementById("ask-form").addEventListener("submit", runAsk);
     document.getElementById("entries-domain-filter").addEventListener("change", loadEntries);
     document.getElementById("entries-tier-filter").addEventListener("change", loadEntries);
+
+    async function runAsk(event) {
+      if (event) event.preventDefault();
+      const question = document.getElementById("ask-input").value.trim();
+      const domain = document.getElementById("ask-domain-filter").value || null;
+      const min_tier = document.getElementById("ask-tier-filter").value || null;
+      const container = document.getElementById("ask-results");
+      if (!question) {
+        container.innerHTML =
+          '<div class="subtitle">Enter a question above to run Grounded Q&amp;A.</div>';
+        return;
+      }
+      container.innerHTML = '<div class="subtitle">Answering with grounded claims...</div>';
+      try {
+        const res = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question, domain, min_tier })
+        });
+        if (!res.ok) {
+          container.innerHTML =
+            `<div class="abstain-banner">Grounded Q&amp;A failed (HTTP ${res.status}).</div>`;
+          return;
+        }
+        const data = await res.json();
+        if (data.abstain) {
+          const reason = escapeHtml(data.abstain_reason || "No grounded claims matched.");
+          container.innerHTML = `<div class="abstain-banner">Abstained: ${reason}</div>`;
+          return;
+        }
+        const divHtml = (data.divergences_noted || []).map(
+          d => `<div class="abstain-banner">Divergence: ${escapeHtml(d)}</div>`
+        ).join("");
+        const citations = data.citations || [];
+        const citLinks = citations.map(c => {
+          const cid = escapeHtml(c.claim_id);
+          const eid = escapeHtml(c.entry_id);
+          return (
+            `<a href="#" class="badge" onclick="openEntry('${eid}'); return false;">` +
+            `[${cid}]</a>`
+          );
+        }).join(" ");
+        const citCards = renderClaimGroup("Cited Grounded Claims", citations);
+        container.innerHTML = `
+          ${divHtml}
+          <div class="card">
+            <div class="meta">
+              <span class="badge verified">mode: ${escapeHtml(data.mode)}</span>
+              ${citLinks}
+            </div>
+            <div style="white-space:pre-wrap;">${escapeHtml(data.answer)}</div>
+          </div>
+          ${citCards}
+        `;
+      } catch (err) {
+        container.innerHTML = '<div class="abstain-banner">Error running Grounded Q&amp;A.</div>';
+      }
+    }
 
     function loadSampleCBOM() {
       const sample = {

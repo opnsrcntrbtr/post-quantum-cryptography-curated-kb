@@ -228,6 +228,10 @@ export function App() {
     await executePqcArgs(args);
   }
 
+  async function handleScanRepo() {
+    await executePqcArgs(["scan", "repo", "."]);
+  }
+
   async function handleTriggerWorkflow(workflow: WorkflowName) {
     setRunning(true);
     const inputs: Record<string, string> =
@@ -531,6 +535,14 @@ export function App() {
                 onClick={() => void handleVerifyManifest()}
               >
                 Verify Manifest
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={running}
+                onClick={() => void handleScanRepo()}
+              >
+                {"Scan Repo -> CBOM"}
               </button>
             </div>
           </div>

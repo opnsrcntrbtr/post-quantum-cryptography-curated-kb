@@ -295,3 +295,102 @@ def test_cli_manifest_build_and_verify(tmp_path: Path) -> None:
     tamper_res = runner.invoke(app, ["manifest", "verify", "--root", str(tmp_path)])
     assert tamper_res.exit_code == 1
     assert "FAILED" in tamper_res.output
+
+
+def test_cli_scan_repo_and_tls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo_dir = tmp_path / "sample_repo"
+    repo_dir.mkdir()
+    (repo_dir / "app.py").write_text(
+        "ALGO = 'RSA-2048'\nKEM = 'X25519MLKEM768'\n",
+        encoding="utf-8",
+    )
+    cbom_out = tmp_path / "out" / "repo.cdx.json"
+
+    repo_res = runner.invoke(
+        app,
+        [
+            "scan",
+            "repo",
+            str(repo_dir),
+            "--profile",
+            "nist_ir_8547",
+            "--cbom-out",
+            str(cbom_out),
+            "--root",
+            str(REPO_ROOT),
+        ],
+    )
+    assert repo_res.exit_code == 0, repo_res.output
+    assert "CBOM Readiness (nist_ir_8547): score=50/100" in repo_res.output
+    assert "findings=2" in repo_res.output
+    assert cbom_out.is_file()
+    written = json.loads(cbom_out.read_text(encoding="utf-8"))
+    assert written["bomFormat"] == "CycloneDX"
+    assert written["specVersion"] == "1.6"
+
+    def fake_scan_tls(host: str, port: int = 443) -> dict[str, object]:
+        assert host == "example.com"
+        assert port == 8443
+        return {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "components": [
+                {
+                    "type": "cryptographic-asset",
+                    "name": "X25519MLKEM768",
+                    "cryptoProperties": {
+                        "assetType": "algorithm",
+                        "algorithmProperties": {"primitive": "kem"},
+                    },
+                }
+            ],
+        }
+
+    monkeypatch.setattr("pqc_kb.cli.scan_tls_to_cbom", fake_scan_tls)
+    tls_res = runner.invoke(
+        app,
+        [
+            "scan",
+            "tls",
+            "example.com",
+            "--port",
+            "8443",
+            "--profile",
+            "nist_ir_8547",
+            "--root",
+            str(REPO_ROOT),
+        ],
+    )
+    assert tls_res.exit_code == 0, tls_res.output
+    assert "CBOM Readiness (nist_ir_8547): score=100/100" in tls_res.output
+    assert "findings=1" in tls_res.output
+
+
+def test_cli_ask_grounded_and_abstention() -> None:
+    hit_res = runner.invoke(
+        app,
+        [
+            "ask",
+            "What does FIPS 203 standardize?",
+            "--domain",
+            "standards",
+            "--root",
+            str(REPO_ROOT),
+        ],
+    )
+    assert hit_res.exit_code == 0, hit_res.output
+    assert "Citations (" in hit_res.output
+    assert "ML-KEM" in hit_res.output
+
+    abstain_res = runner.invoke(
+        app,
+        ["ask", "xylophone banana unicorns", "--root", str(REPO_ROOT)],
+    )
+    assert abstain_res.exit_code == 0, abstain_res.output
+    assert "Abstained:" in abstain_res.output
+
+    bad_domain = runner.invoke(
+        app,
+        ["ask", "ML-KEM", "--domain", "not-a-domain", "--root", str(REPO_ROOT)],
+    )
+    assert bad_domain.exit_code == 2

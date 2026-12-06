@@ -1,0 +1,96 @@
+name: Weekly PQC Curate
+
+on:
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      max_items:
+        description: "Maximum queued items to curate (1-100)"
+        required: false
+        default: "10"
+        type: string
+      dry_run:
+        description: "Preview without mutating KB or creating PR"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: pqc-kb-curate
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  curate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python and dependencies
+        run: uv sync --frozen --all-extras
+
+      - name: Run PQC curate pipeline
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME || 'pqc-kb-artifacts' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ARGS=(--max-items "${{ inputs.max_items || '10' }}" --json-out /tmp/curate-report.json)
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          uv run pqc-kb run curate "${ARGS[@]}"
+
+      - name: Validate repository
+        run: uv run pqc-kb validate
+
+      - name: Verify KB manifest
+        run: uv run pqc-kb manifest verify
+
+      - name: Check for KB or queue changes
+        id: changes
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "dirty=false" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet -- kb/ queue/; then
+            echo "dirty=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "dirty=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and open/update curate PR
+        if: steps.changes.outputs.dirty == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "pqc-kb-bot"
+          git config user.email "pqc-kb-bot@users.noreply.github.com"
+          git checkout -B curate/weekly
+          git add kb/ queue/
+          git commit -m "chore(curate): weekly PQC knowledge base curation"
+          git push --force-with-lease origin curate/weekly
+
+          EXISTING_PR=$(gh pr list --head curate/weekly --base main --state open --json number --jq '.[0].number // empty')
+          if [ -z "$EXISTING_PR" ]; then
+            gh pr create \
+              --base main \
+              --head curate/weekly \
+              --title "chore(curate): weekly PQC KB curation" \
+              --body "Automated weekly curation update of \`kb/\` and \`queue/\`." || true
+          else
+            gh pr edit "$EXISTING_PR" \
+              --body "Updated automated weekly curation (\`kb/\` and \`queue/\`)."
+          fi
