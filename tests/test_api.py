@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 from typing import cast
 
@@ -217,4 +219,46 @@ def test_lineage_endpoint() -> None:
     assert "nist-fips-203-ml-kem" in nodes
     edges = cast(list[dict[str, object]], data["edges"])
     assert len(edges) >= 1
+
+
+def test_api_imports_without_optional_extras() -> None:
+    """Verify `pqc_kb.api` and `/api/health` work when optional extras are absent (Vercel)."""
+    script = """
+import sys
+
+BLOCKED = {
+    "rapidfuzz",
+    "pypdf",
+    "bs4",
+    "tenacity",
+    "fastembed",
+    "pyarrow",
+    "sqlite_vec",
+    "huggingface_hub",
+    "mcp",
+}
+
+class BlockExtrasFinder:
+    def find_spec(self, fullname, path=None, target=None):
+        top = fullname.split(".")[0]
+        if top in BLOCKED:
+            raise ModuleNotFoundError(f"No module named {top!r}", name=top)
+        return None
+
+sys.meta_path.insert(0, BlockExtrasFinder())
+
+from fastapi.testclient import TestClient
+from pqc_kb.api import app
+
+resp = TestClient(app).get("/api/health")
+assert resp.status_code == 200, resp.text
+assert resp.json()["status"] == "ok"
+"""
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
 

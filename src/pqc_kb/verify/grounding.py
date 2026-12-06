@@ -7,7 +7,6 @@ from datetime import date, datetime
 from pathlib import Path
 
 from pydantic import BaseModel
-from rapidfuzz import fuzz
 
 from pqc_kb.schemas import (
     AtomicClaim,
@@ -89,6 +88,11 @@ def align_quote_span(
             char_end=exact_idx + len(norm_quote),
             match_score=100.0,
         )
+
+    try:
+        from rapidfuzz import fuzz
+    except ImportError:
+        return None
 
     alignment = fuzz.partial_ratio_alignment(
         norm_quote,
