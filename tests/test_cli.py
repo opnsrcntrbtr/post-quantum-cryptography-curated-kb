@@ -154,7 +154,7 @@ def test_cli_sync_mocked(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Non
 
 def test_cli_run_curate_synthesize_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     sentinel_llm = object()
-    monkeypatch.setattr("pqc_kb.cli.build_llm_client_from_env", lambda: sentinel_llm)
+    monkeypatch.setattr("pqc_kb.llm.client.build_llm_client_from_env", lambda: sentinel_llm)
 
     def fake_run_curate(
         root: Path,

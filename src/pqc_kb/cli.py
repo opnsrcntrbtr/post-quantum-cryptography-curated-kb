@@ -10,7 +10,6 @@ from pydantic import ValidationError
 from pqc_kb.cbom import ComplianceProfile, analyze_cbom_file
 from pqc_kb.index.build import build_index
 from pqc_kb.index.hf_sync import sync_to_huggingface
-from pqc_kb.llm.client import build_llm_client_from_env
 from pqc_kb.loader import load_ralph_state, load_source_registry, validate_repo
 from pqc_kb.locking import LockAcquisitionError
 from pqc_kb.ralph.audit import run_audit
@@ -217,7 +216,11 @@ def run(
 
     if config.mode == "curate":
         try:
-            llm_client = build_llm_client_from_env() if synthesize else None
+            llm_client = None
+            if synthesize:
+                from pqc_kb.llm.client import build_llm_client_from_env
+
+                llm_client = build_llm_client_from_env()
             curate_report = run_curate(root, config, synthesize=synthesize, llm=llm_client)
         except LockAcquisitionError as exc:
             typer.echo(f"Lock error: {exc}", err=True)

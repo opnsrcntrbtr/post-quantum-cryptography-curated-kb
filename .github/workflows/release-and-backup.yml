@@ -25,7 +25,7 @@ jobs:
           enable-cache: true
 
       - name: Set up Python and dependencies
-        run: uv sync --frozen --extra index
+        run: uv sync --frozen --all-extras
 
       - name: Validate KB integrity
         run: uv run pqc-kb validate
