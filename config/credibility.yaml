@@ -1,0 +1,32 @@
+as_of: "2026-12-06"
+source: "pqc-kb-rubric-v1"
+min_publish_score: 70
+
+tiers:
+  T1:
+    base_score: 90
+    auto_qualify: true
+    description: "Official standards bodies, national cybersecurity agencies, and financial/sector regulators (e.g., NIST, IETF, NSA, BSI, ANSSI, RBI, CERT-In, ENISA)."
+  T2:
+    base_score: 60
+    auto_qualify: false
+    description: "Preprints, vendor engineering blogs, and unreviewed technical posts requiring corroboration or bonus signals to qualify."
+  T3:
+    base_score: 75
+    auto_qualify: true
+    description: "Maintained open-source cryptographic libraries, reference implementations, and official security advisories (e.g., liboqs, OpenSSL, BoringSSL, AWS-LC, NVD)."
+  T4:
+    base_score: 80
+    auto_qualify: true
+    description: "Peer-reviewed cryptographic venues and vetted archival research repositories (e.g., IACR ePrint peer-reviewed tracks, Crypto/Eurocrypt/Asiacrypt)."
+
+bonuses:
+  peer_reviewed: 15
+  cryptanalysis_on_standard: 20
+  cited_by_t1: 15
+  reproducible_poc: 10
+
+penalties:
+  unverified_preprint: -10
+  vendor_marketing: -20
+  stale_draft: -15

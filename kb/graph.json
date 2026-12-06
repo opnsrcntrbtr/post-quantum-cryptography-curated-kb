@@ -1,0 +1,61 @@
+{
+  "as_of": "2026-12-06",
+  "edges": [
+    {
+      "source": "nist-fips-203-ml-kem",
+      "target": "rsa-ecdh-key-exchange",
+      "relation": "migrates_from",
+      "entry_id": "nist-fips-203-ml-kem",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nist-fips-204-ml-dsa",
+      "target": "rsa-ecdsa-signatures",
+      "relation": "migrates_from",
+      "entry_id": "nist-fips-204-ml-dsa",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nist-fips-205-slh-dsa",
+      "target": "rsa-ecdsa-signatures",
+      "relation": "migrates_from",
+      "entry_id": "nist-fips-205-slh-dsa",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nsa-cnsa-2-0",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "mandates",
+      "entry_id": "nsa-cnsa-2-0",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nsa-cnsa-2-0",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "mandates",
+      "entry_id": "nsa-cnsa-2-0",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nsa-cnsa-2-0",
+      "target": "cnsa-1-0",
+      "relation": "supersedes",
+      "entry_id": "nsa-cnsa-2-0",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-cert-in-pqc-readiness",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-cert-in-pqc-readiness",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-cert-in-pqc-readiness",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "references",
+      "entry_id": "rbi-cert-in-pqc-readiness",
+      "as_of": "2026-12-06"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pqc-kb"
+version = "0.1.0"
+description = "Post-Quantum Cryptography Curated Knowledge Base"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.10",
+    "pyyaml>=6.0",
+    "typer>=0.12",
+]
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.20",
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[project.scripts]
+pqc-kb = "pqc_kb.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pqc_kb"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.basedpyright]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+include = ["src", "tests"]
+reportMissingTypeStubs = false

@@ -1,0 +1,193 @@
+as_of: "2026-12-06"
+source: "pqc-kb-seed-registry-v1"
+
+sources:
+  - id: nist-csrc-pqc
+    name: "NIST CSRC Post-Quantum Cryptography"
+    tier: T1
+    domain: standards
+    adapter: rss
+    url: "https://csrc.nist.gov/csrc/media/feeds/csrc-news.xml"
+    enabled: true
+    poll_cadence: daily
+    notes: "Primary NIST FIPS 203/204/205/206 announcements, errata, and transition guidance."
+
+  - id: ietf-pquip
+    name: "IETF Post-Quantum Use In Protocols (PQUIP) WG"
+    tier: T1
+    domain: standards
+    adapter: ietf_datatracker
+    url: "https://datatracker.ietf.org/wg/pquip/documents/"
+    enabled: true
+    poll_cadence: daily
+    notes: "Cross-protocol PQC terminology, operational considerations, and transition drafts."
+
+  - id: ietf-lamps
+    name: "IETF LAMPS Working Group"
+    tier: T1
+    domain: standards
+    adapter: ietf_datatracker
+    url: "https://datatracker.ietf.org/wg/lamps/documents/"
+    enabled: true
+    poll_cadence: daily
+    notes: "PKIX, CMS, and X.509 certificate profiles for ML-KEM, ML-DSA, and SLH-DSA."
+
+  - id: ietf-tls
+    name: "IETF TLS Working Group"
+    tier: T1
+    domain: standards
+    adapter: ietf_datatracker
+    url: "https://datatracker.ietf.org/wg/tls/documents/"
+    enabled: true
+    poll_cadence: daily
+    notes: "Hybrid key exchange (e.g., X25519MLKEM768) and PQ authentication in TLS 1.3."
+
+  - id: nsa-cnsa-2-0
+    name: "NSA Commercial National Security Algorithm Suite 2.0"
+    tier: T1
+    domain: compliance
+    adapter: html_watch
+    url: "https://www.nsa.gov/Cybersecurity/Post-Quantum-Cybersecurity-Resources/"
+    enabled: true
+    poll_cadence: weekly
+    notes: "NSA CNSA 2.0 timelines, algorithm mandates, and NSS transition FAQ."
+
+  - id: bsi-pqc
+    name: "BSI Germany Quantum-Safe Cryptography"
+    tier: T1
+    domain: standards
+    adapter: html_watch
+    url: "https://www.bsi.bund.de/EN/Themen/Unternehmen-und-Organisationen/Informationen-und-Empfehlungen/Quantentechnologien-und-Post-Quanten-Kryptografie/post-quanten-kryptografie_node.html"
+    enabled: true
+    poll_cadence: weekly
+    notes: "BSI TR-02102 recommendations and FrodoKEM/Classic McEliece guidance."
+
+  - id: anssi-pqc
+    name: "ANSSI Post-Quantum Cryptography Position Papers"
+    tier: T1
+    domain: migration
+    adapter: html_watch
+    url: "https://cyber.gouv.fr/en/publications/follow-position-paper-post-quantum-cryptography"
+    enabled: true
+    poll_cadence: weekly
+    notes: "ANSSI hybrid-first transition phases and European PQC guidance."
+
+  - id: rbi-circulars
+    name: "Reserve Bank of India (RBI) Press Releases & Circulars"
+    tier: T1
+    domain: compliance
+    adapter: rss
+    url: "https://www.rbi.org.in/notifications_rss.xml"
+    enabled: true
+    poll_cadence: daily
+    notes: "Indian banking cybersecurity, cryptographic agility, and quantum-readiness circulars."
+
+  - id: cert-in-advisories
+    name: "CERT-In Advisories & Guidelines"
+    tier: T1
+    domain: compliance
+    adapter: html_watch
+    url: "https://www.cert-in.org.in/"
+    enabled: true
+    poll_cadence: daily
+    notes: "Indian national cyber incident advisories and cryptographic compliance directives."
+
+  - id: enisa-pqc
+    name: "ENISA Post-Quantum Cryptography & DORA Guidance"
+    tier: T1
+    domain: compliance
+    adapter: html_watch
+    url: "https://www.enisa.europa.eu/topics/cryptography/post-quantum-cryptography"
+    enabled: true
+    poll_cadence: weekly
+    notes: "EU PQC migration roadmap, NIS2, and DORA cryptographic resilience guidance."
+
+  - id: iacr-eprint
+    name: "IACR Cryptology ePrint Archive"
+    tier: T4
+    domain: algorithms
+    adapter: rss
+    url: "https://eprint.iacr.org/rss/rss.xml"
+    enabled: true
+    poll_cadence: daily
+    notes: "Cryptanalysis, lattice/hash/code-based proofs, and side-channel papers."
+
+  - id: arxiv-cs-cr
+    name: "arXiv Cryptography and Security (cs.CR)"
+    tier: T2
+    domain: algorithms
+    adapter: arxiv_api
+    url: "https://export.arxiv.org/api/query?search_query=cat:cs.CR+AND+(post-quantum+OR+ML-KEM+OR+ML-DSA+OR+SLH-DSA)"
+    enabled: true
+    poll_cadence: daily
+    notes: "Preprints on PQC protocols, cryptanalysis, and implementation benchmarks."
+
+  - id: arxiv-quant-ph
+    name: "arXiv Quantum Physics (quant-ph)"
+    tier: T2
+    domain: algorithms
+    adapter: arxiv_api
+    url: "https://export.arxiv.org/api/query?search_query=cat:quant-ph+AND+(Shor+OR+cryptanalysis+OR+fault-tolerant)"
+    enabled: true
+    poll_cadence: weekly
+    notes: "Quantum resource estimates for RSA/ECC factoring and discrete-log attacks."
+
+  - id: oqs-liboqs
+    name: "Open Quantum Safe (liboqs)"
+    tier: T3
+    domain: implementations
+    adapter: github_releases
+    url: "https://api.github.com/repos/open-quantum-safe/liboqs/releases"
+    enabled: true
+    poll_cadence: daily
+    notes: "Reference C library releases for NIST-standardized and round-4 PQC algorithms."
+
+  - id: openssl-releases
+    name: "OpenSSL"
+    tier: T3
+    domain: implementations
+    adapter: github_releases
+    url: "https://api.github.com/repos/openssl/openssl/releases"
+    enabled: true
+    poll_cadence: daily
+    notes: "OpenSSL 3.5+ native ML-KEM, ML-DSA, SLH-DSA support and security advisories."
+
+  - id: google-boringssl
+    name: "Google BoringSSL"
+    tier: T3
+    domain: implementations
+    adapter: github_releases
+    url: "https://api.github.com/repos/google/boringssl/releases"
+    enabled: true
+    poll_cadence: daily
+    notes: "Chrome/Android TLS hybrid PQ key exchange and ML-KEM/ML-DSA implementations."
+
+  - id: aws-lc
+    name: "AWS-LC (libcrypto)"
+    tier: T3
+    domain: implementations
+    adapter: github_releases
+    url: "https://api.github.com/repos/aws/aws-lc/releases"
+    enabled: true
+    poll_cadence: daily
+    notes: "FIPS-validated AWS cryptographic library with ML-KEM and hybrid TLS support."
+
+  - id: cloudflare-pqc-blog
+    name: "Cloudflare Post-Quantum Cryptography Blog"
+    tier: T2
+    domain: migration
+    adapter: rss
+    url: "https://blog.cloudflare.com/tag/post-quantum/rss/"
+    enabled: true
+    poll_cadence: weekly
+    notes: "Large-scale TLS hybrid deployment telemetry, MTU findings, and migration lessons."
+
+  - id: nvd-cve-pqc
+    name: "NVD CVE API (PQC & Crypto Libraries)"
+    tier: T3
+    domain: vulnerabilities
+    adapter: nvd_cve
+    url: "https://services.nvd.nist.gov/rest/json/cves/2.0"
+    enabled: true
+    poll_cadence: daily
+    notes: "CVEs affecting ML-KEM/ML-DSA/SLH-DSA implementations, timing leaks, and key-reuse bugs."

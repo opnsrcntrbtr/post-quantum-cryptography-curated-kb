@@ -1,0 +1,149 @@
+"""Typer CLI for `pqc-kb`."""
+
+from pathlib import Path
+from typing import Annotated, cast
+
+import typer
+from pydantic import ValidationError
+
+from pqc_kb.loader import load_ralph_state, load_source_registry, validate_repo
+from pqc_kb.schemas import EntryDomain, OnDemandRunConfig, RunMode
+
+app = typer.Typer(
+    name="pqc-kb",
+    help="Post-Quantum Cryptography Curated Knowledge Base CLI.",
+    no_args_is_help=True,
+)
+
+
+@app.command()
+def validate(
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory to validate."),
+    ] = Path("."),
+) -> None:
+    """Validate configs, source registry, KB entries, claims, and graph cross-references."""
+    report = validate_repo(root)
+    typer.echo(
+        f"Validation {'PASSED' if report.ok else 'FAILED'}: "
+        f"entries={report.entries_count}, claims={report.claims_count}, "
+        f"edges={report.edges_count}, sources={report.sources_count}"
+    )
+    for warning in report.warnings:
+        typer.echo(f"WARNING: {warning}")
+    for error in report.errors:
+        typer.echo(f"ERROR: {error}", err=True)
+    if not report.ok:
+        raise typer.Exit(code=1)
+
+
+@app.command()
+def info(
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory to inspect."),
+    ] = Path("."),
+) -> None:
+    """Display knowledge base summary, source registry count, and Ralph loop state."""
+    report = validate_repo(root)
+    registry_path = root / "sources" / "registry.yaml"
+    enabled_sources = 0
+    if registry_path.exists():
+        try:
+            registry = load_source_registry(registry_path)
+            enabled_sources = sum(1 for item in registry.sources if item.enabled)
+        except Exception:
+            enabled_sources = 0
+
+    state_summary = "missing"
+    state_path = root / "queue" / "ralph_state.json"
+    if state_path.exists():
+        try:
+            state = load_ralph_state(state_path)
+            state_summary = (
+                f"schema={state.schema_version}, processed={state.processed_count}, "
+                f"rejected={state.rejected_count}, lock={state.active_lock or 'none'}"
+            )
+        except Exception as exc:
+            state_summary = f"invalid ({exc})"
+
+    typer.echo("PQC-KB Repository Info")
+    typer.echo(f"  root: {root.resolve()}")
+    typer.echo(f"  status: {'valid' if report.ok else 'invalid'}")
+    typer.echo(f"  entries: {report.entries_count}")
+    typer.echo(f"  claims: {report.claims_count}")
+    typer.echo(f"  graph_edges: {report.edges_count}")
+    typer.echo(f"  sources: {report.sources_count} (enabled={enabled_sources})")
+    typer.echo(f"  ralph_state: {state_summary}")
+
+
+@app.command()
+def run(
+    mode: Annotated[
+        str,
+        typer.Argument(help="Execution mode: watch, curate, or audit."),
+    ],
+    source: Annotated[
+        str | None,
+        typer.Option("--source", help="Target a specific source ID from sources/registry.yaml."),
+    ] = None,
+    url: Annotated[
+        str | None,
+        typer.Option("--url", help="Target a direct URL for on-demand ingestion."),
+    ] = None,
+    domain: Annotated[
+        str | None,
+        typer.Option("--domain", help="Filter by PQC KB domain."),
+    ] = None,
+    entry: Annotated[
+        str | None,
+        typer.Option("--entry", help="Target a specific KB entry ID (e.g. for audit)."),
+    ] = None,
+    max_items: Annotated[
+        int,
+        typer.Option("--max-items", help="Maximum items to process (1-100)."),
+    ] = 10,
+    publish: Annotated[
+        bool,
+        typer.Option("--publish/--no-publish", help="Publish directly instead of branch/PR."),
+    ] = False,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run/--no-dry-run", help="Preview execution plan without mutations."),
+    ] = False,
+) -> None:
+    """Validate and preview an on-demand watch, curate, or audit run."""
+    try:
+        config = OnDemandRunConfig(
+            mode=cast(RunMode, mode),
+            source_id=source,
+            url=url,
+            domain=cast(EntryDomain | None, domain),
+            entry_id=entry,
+            max_items=max_items,
+            publish=publish,
+            dry_run=dry_run,
+        )
+    except ValidationError as exc:
+        typer.echo(f"Invalid run configuration: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    target_parts: list[str] = []
+    if config.source_id is not None:
+        target_parts.append(f"source={config.source_id}")
+    if config.url is not None:
+        target_parts.append(f"url={config.url}")
+    if config.domain is not None:
+        target_parts.append(f"domain={config.domain}")
+    if config.entry_id is not None:
+        target_parts.append(f"entry={config.entry_id}")
+    target_desc = ", ".join(target_parts) if target_parts else "full-sweep"
+
+    typer.echo(f"On-demand plan: mode={config.mode} ({target_desc})")
+    typer.echo(f"  max_items: {config.max_items}")
+    typer.echo(f"  publish: {config.publish}")
+    typer.echo(f"  dry_run: {config.dry_run}")
+    typer.echo(
+        "  status: stubbed (Phase 2/3 watch, curation, and audit execution hooks not yet wired)"
+    )
