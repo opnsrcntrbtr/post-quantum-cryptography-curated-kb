@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -145,3 +146,35 @@ def test_trigger_audit_never_publishes(monkeypatch: pytest.MonkeyPatch) -> None:
     payload = mcp_server.trigger_audit(entry_id="nist-fips-203", dry_run=True)
     assert payload["dry_run"] is True
     assert payload["entries_checked"] == 1
+
+
+def test_analyze_cbom_mcp_tool(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PQC_KB_ROOT", str(REPO_ROOT))
+    cbom_json = json.dumps(
+        {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "components": [
+                {
+                    "type": "cryptographic-asset",
+                    "name": "RSA-2048",
+                    "cryptoProperties": {"assetType": "algorithm"},
+                },
+                {
+                    "type": "cryptographic-asset",
+                    "name": "AES-256-GCM",
+                    "cryptoProperties": {"assetType": "algorithm"},
+                },
+            ],
+        }
+    )
+    report = mcp_server.analyze_cbom(cbom_json, profile="nist_ir_8547")
+    assert report["profile"] == "nist_ir_8547"
+    assert report["total_crypto_assets"] == 2
+    assert report["readiness_score"] == 50
+
+    with pytest.raises(ValueError, match="Invalid profile"):
+        mcp_server.analyze_cbom(cbom_json, profile="unknown_profile")
+
+    with pytest.raises(ValueError, match="JSON object"):
+        mcp_server.analyze_cbom("[]", profile="nist_ir_8547")

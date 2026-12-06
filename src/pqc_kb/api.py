@@ -12,7 +12,9 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
 
+from pqc_kb.cbom import CBOMAnalysisReport, ComplianceProfile, analyze_cbom_dict
 from pqc_kb.loader import (
     ParsedEntry,
     load_claims,
@@ -207,6 +209,23 @@ def trace_lineage_endpoint(
 ) -> LineageResponse:
     """Trace BFS lineage subgraph for an entity up to `depth` hops."""
     return _get_engine().trace_lineage(entity_id, max_depth=depth)
+
+
+class CBOMAnalyzeRequest(BaseModel):
+    """Request payload for CycloneDX 1.6+ CBOM PQC readiness analysis."""
+
+    cbom: dict[str, object]
+    profile: ComplianceProfile = "nist_ir_8547"
+
+
+@app.post("/api/cbom/analyze", response_model=CBOMAnalysisReport)
+def analyze_cbom_endpoint(request: CBOMAnalyzeRequest) -> CBOMAnalysisReport:
+    """Analyze a CycloneDX 1.6+ CBOM JSON payload against a PQC compliance profile."""
+    return analyze_cbom_dict(
+        request.cbom,
+        root=get_repo_root(),
+        profile=request.profile,
+    )
 
 
 _EXPLORER_HTML = """<!DOCTYPE html>
@@ -478,6 +497,9 @@ _EXPLORER_HTML = """<!DOCTYPE html>
     <button class="tab-btn" data-tab="lineage" onclick="switchTab('lineage')">
       Lineage Graph
     </button>
+    <button class="tab-btn" data-tab="cbom" onclick="switchTab('cbom')">
+      CBOM Readiness
+    </button>
   </nav>
 
   <main>
@@ -607,6 +629,40 @@ _EXPLORER_HTML = """<!DOCTYPE html>
               <tr><td colspan="5">Loading graph...</td></tr>
             </tbody>
           </table>
+        </div>
+      </section>
+    </div>
+
+    <div id="tab-cbom" class="tab-panel">
+      <div class="controls-inline">
+        <select id="cbom-profile">
+          <option value="nist_ir_8547">NIST IR 8547</option>
+          <option value="nsa_cnsa_2_0">NSA CNSA 2.0</option>
+          <option value="eu_bsi_hybrid">EU BSI / ANSSI Hybrid</option>
+          <option value="in_rbi_readiness">India RBI / CERT-In Readiness</option>
+        </select>
+        <button type="button" id="cbom-sample-btn" onclick="loadSampleCBOM()">
+          Load Sample CycloneDX 1.6 CBOM
+        </button>
+        <button type="button" class="primary" onclick="runCBOMAnalysis()">
+          Analyze CBOM
+        </button>
+      </div>
+      <section>
+        <h2>CycloneDX 1.6+ CBOM JSON Input</h2>
+        <textarea
+          id="cbom-input"
+          rows="10"
+          style="width:100%; padding:0.75rem; border-radius:0.375rem;
+                 border:1px solid var(--border); background:var(--surface-alt);
+                 color:var(--text); font-family:monospace; font-size:0.85rem;"
+          placeholder="Paste a CycloneDX 1.6+ CBOM JSON object or click Load Sample..."
+        ></textarea>
+      </section>
+      <section>
+        <h2>CBOM PQC Readiness Report</h2>
+        <div id="cbom-results" class="subtitle">
+          Load a sample or paste a CycloneDX 1.6+ CBOM JSON and click Analyze CBOM.
         </div>
       </section>
     </div>
@@ -938,6 +994,135 @@ _EXPLORER_HTML = """<!DOCTYPE html>
     document.getElementById("lineage-form").addEventListener("submit", loadLineage);
     document.getElementById("entries-domain-filter").addEventListener("change", loadEntries);
     document.getElementById("entries-tier-filter").addEventListener("change", loadEntries);
+
+    function loadSampleCBOM() {
+      const sample = {
+        bomFormat: "CycloneDX",
+        specVersion: "1.6",
+        version: 1,
+        components: [
+          {
+            type: "cryptographic-asset",
+            "bom-ref": "tls-server-cert",
+            name: "RSA-2048",
+            cryptoProperties: {
+              assetType: "algorithm",
+              algorithmProperties: { primitive: "pke", parameterSetIdentifier: "2048" }
+            }
+          },
+          {
+            type: "cryptographic-asset",
+            "bom-ref": "tls-kex",
+            name: "X25519MLKEM768",
+            cryptoProperties: {
+              assetType: "algorithm",
+              algorithmProperties: { primitive: "kem" }
+            }
+          },
+          {
+            type: "cryptographic-asset",
+            "bom-ref": "data-at-rest",
+            name: "AES-256-GCM",
+            cryptoProperties: {
+              assetType: "algorithm",
+              algorithmProperties: { primitive: "ae", parameterSetIdentifier: "256" }
+            }
+          }
+        ]
+      };
+      document.getElementById("cbom-input").value = JSON.stringify(sample, null, 2);
+    }
+
+    async function runCBOMAnalysis() {
+      const raw = document.getElementById("cbom-input").value.trim();
+      const profile = document.getElementById("cbom-profile").value;
+      const container = document.getElementById("cbom-results");
+      if (!raw) {
+        container.innerHTML =
+          '<div class="abstain-banner">' +
+          "Paste a CBOM JSON or click Load Sample CycloneDX 1.6 CBOM." +
+          "</div>";
+        return;
+      }
+      let cbomObj;
+      try {
+        cbomObj = JSON.parse(raw);
+      } catch (err) {
+        container.innerHTML = '<div class="abstain-banner">Invalid JSON in CBOM input.</div>';
+        return;
+      }
+      container.innerHTML = '<div class="subtitle">Analyzing CBOM...</div>';
+      try {
+        const res = await fetch("/api/cbom/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cbom: cbomObj, profile })
+        });
+        if (!res.ok) {
+          container.innerHTML =
+            `<div class="abstain-banner">CBOM analysis failed (HTTP ${res.status}).</div>`;
+          return;
+        }
+        const report = await res.json();
+        const score = Number(report.readiness_score || 0);
+        const scoreClass = score >= 80 ? "ok" : (score >= 50 ? "warn" : "bad");
+        const actions = report.recommended_actions || [];
+        const actionsList = actions.map(a => `<li>${escapeHtml(a)}</li>`).join("");
+        const actionsHtml = actions.length
+          ? `<ul style="margin:0.5rem 0 1rem 1.25rem; font-size:0.85rem;">${actionsList}</ul>`
+          : "";
+        const rowsHtml = (report.findings || []).map(f => {
+          const kbLinks = (f.kb_entry_ids || []).map(id => {
+            const safeId = escapeHtml(id);
+            return `<a href="#" onclick="openEntry('${safeId}'); return false;">${safeId}</a>`;
+          }).join(", ") || "—";
+          const compBadge = f.compliant
+            ? '<span class="badge verified">compliant</span>'
+            : '<span class="badge verdict-contradicted">non-compliant</span>';
+          return `
+            <tr>
+              <td>${escapeHtml(f.asset_name)}</td>
+              <td><strong>${escapeHtml(f.algorithm)}</strong></td>
+              <td><span class="badge">${escapeHtml(f.quantum_risk)}</span></td>
+              <td>${compBadge}</td>
+              <td>${escapeHtml(f.deadline || "—")}</td>
+              <td>${escapeHtml(f.migration_target)}</td>
+              <td>${kbLinks}</td>
+            </tr>
+          `;
+        }).join("");
+        container.innerHTML = `
+          <div class="health-bar" style="margin-bottom:0.75rem;">
+            <span class="pill ${scoreClass}">Readiness Score: ${escapeHtml(score)}/100</span>
+            <span class="pill">profile: ${escapeHtml(report.profile)}</span>
+            <span class="pill">assets: ${escapeHtml(report.total_crypto_assets)}</span>
+            <span class="pill ok">quantum-safe: ${escapeHtml(report.quantum_safe_count)}</span>
+            <span class="pill bad">vulnerable: ${escapeHtml(report.vulnerable_count)}</span>
+          </div>
+          ${actionsHtml}
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Asset</th>
+                  <th>Algorithm</th>
+                  <th>Quantum Risk</th>
+                  <th>Status</th>
+                  <th>Deadline</th>
+                  <th>Migration Target</th>
+                  <th>KB Entries</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml || '<tr><td colspan="7">No cryptographic assets found.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (err) {
+        container.innerHTML = '<div class="abstain-banner">Error analyzing CBOM.</div>';
+      }
+    }
 
     loadHealth();
     loadEntries();

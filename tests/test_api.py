@@ -25,12 +25,14 @@ def test_explorer_home_renders_html() -> None:
     assert "Claim Verifier" in body
     assert "Entries &amp; Citations" in body
     assert "Lineage Graph" in body
+    assert "CBOM Readiness" in body
     assert "/api/health" in body
     assert "/api/entries" in body
     assert "/api/search" in body
     assert "/api/verify" in body
     assert "/api/lineage" in body
     assert "/api/graph" in body
+    assert "/api/cbom/analyze" in body
 
 
 def test_health_endpoint() -> None:
@@ -261,4 +263,43 @@ assert resp.json()["status"] == "ok"
         check=False,
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout
+
+
+def test_cbom_analyze_endpoint() -> None:
+    payload = {
+        "profile": "eu_bsi_hybrid",
+        "cbom": {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "components": [
+                {
+                    "type": "cryptographic-asset",
+                    "name": "RSA-2048",
+                    "cryptoProperties": {"assetType": "algorithm"},
+                },
+                {
+                    "type": "cryptographic-asset",
+                    "name": "X25519MLKEM768",
+                    "cryptoProperties": {"assetType": "algorithm"},
+                },
+                {
+                    "type": "cryptographic-asset",
+                    "name": "AES-256-GCM",
+                    "cryptoProperties": {"assetType": "algorithm"},
+                },
+            ],
+        },
+    }
+    res = client.post("/api/cbom/analyze", json=payload)
+    assert res.status_code == 200
+    data = cast(dict[str, object], res.json())
+    assert data["profile"] == "eu_bsi_hybrid"
+    assert data["total_crypto_assets"] == 3
+    assert data["readiness_score"] == 67
+
+    invalid = client.post(
+        "/api/cbom/analyze",
+        json={"profile": "invalid_profile", "cbom": {"components": []}},
+    )
+    assert invalid.status_code == 422
 

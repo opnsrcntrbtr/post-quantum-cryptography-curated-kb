@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -181,3 +182,72 @@ def test_cli_run_curate_synthesize_flag(monkeypatch: pytest.MonkeyPatch) -> None
     )
     assert result.exit_code == 0, result.output
     assert "Curate complete:" in result.output
+
+
+def test_cli_cbom_analyze_succeeds(tmp_path: Path) -> None:
+    cbom_file = tmp_path / "sample.cdx.json"
+    cbom_file.write_text(
+        json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.6",
+                "components": [
+                    {
+                        "type": "cryptographic-asset",
+                        "name": "RSA-2048",
+                        "cryptoProperties": {
+                            "assetType": "algorithm",
+                            "algorithmProperties": {"primitive": "pke"},
+                        },
+                    },
+                    {
+                        "type": "cryptographic-asset",
+                        "name": "X25519MLKEM768",
+                        "cryptoProperties": {
+                            "assetType": "algorithm",
+                            "algorithmProperties": {"primitive": "kem"},
+                        },
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    json_out = tmp_path / "cbom-report.json"
+    result = runner.invoke(
+        app,
+        [
+            "cbom",
+            "analyze",
+            str(cbom_file),
+            "--profile",
+            "nist_ir_8547",
+            "--json-out",
+            str(json_out),
+            "--root",
+            str(REPO_ROOT),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "CBOM Readiness (nist_ir_8547): score=50/100" in result.output
+    assert "RSA-2048" in result.output
+    assert "X25519MLKEM768" in result.output
+    assert json_out.exists()
+    written = json.loads(json_out.read_text(encoding="utf-8"))
+    assert written["readiness_score"] == 50
+    assert written["total_crypto_assets"] == 2
+
+
+def test_cli_cbom_analyze_invalid_profile_or_missing_file(tmp_path: Path) -> None:
+    missing = tmp_path / "missing.json"
+    bad_profile = runner.invoke(
+        app,
+        ["cbom", "analyze", str(missing), "--profile", "invalid_profile"],
+    )
+    assert bad_profile.exit_code == 2
+
+    missing_file = runner.invoke(
+        app,
+        ["cbom", "analyze", str(missing), "--root", str(REPO_ROOT)],
+    )
+    assert missing_file.exit_code == 2

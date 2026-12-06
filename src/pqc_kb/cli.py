@@ -1,11 +1,13 @@
 """Typer CLI for `pqc-kb`."""
 
+import json
 from pathlib import Path
-from typing import Annotated, cast
+from typing import Annotated, cast, get_args
 
 import typer
 from pydantic import ValidationError
 
+from pqc_kb.cbom import ComplianceProfile, analyze_cbom_file
 from pqc_kb.index.build import build_index
 from pqc_kb.index.hf_sync import sync_to_huggingface
 from pqc_kb.llm.client import build_llm_client_from_env
@@ -28,6 +30,15 @@ index_app = typer.Typer(
     no_args_is_help=True,
 )
 app.add_typer(index_app, name="index")
+
+cbom_app = typer.Typer(
+    name="cbom",
+    help="Analyze CycloneDX 1.6+ CBOMs for PQC readiness.",
+    no_args_is_help=True,
+)
+app.add_typer(cbom_app, name="cbom")
+
+_VALID_CBOM_PROFILES: tuple[str, ...] = get_args(ComplianceProfile)
 
 
 @app.command()
@@ -423,3 +434,63 @@ def sync(
         f"repo={result.repo}, tag={result.tag}, dest={result.dest_path}, "
         f"message={result.message}"
     )
+
+
+@cbom_app.command("analyze")
+def cbom_analyze(
+    path: Annotated[
+        Path,
+        typer.Argument(help="Path to CycloneDX 1.6+ CBOM JSON file."),
+    ],
+    profile: Annotated[
+        str,
+        typer.Option(
+            "--profile",
+            help=(
+                "Compliance profile: nist_ir_8547, nsa_cnsa_2_0, eu_bsi_hybrid, in_rbi_readiness."
+            ),
+        ),
+    ] = "nist_ir_8547",
+    json_out: Annotated[
+        Path | None,
+        typer.Option("--json-out", help="Optional path to write structured JSON CBOM report."),
+    ] = None,
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory."),
+    ] = Path("."),
+) -> None:
+    """Analyze a CycloneDX 1.6+ CBOM JSON file for PQC readiness."""
+    if profile not in _VALID_CBOM_PROFILES:
+        typer.echo(
+            f"Invalid profile '{profile}'. Expected one of: {', '.join(_VALID_CBOM_PROFILES)}",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    try:
+        report = analyze_cbom_file(
+            path,
+            root=root,
+            profile=cast(ComplianceProfile, profile),
+        )
+    except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
+        typer.echo(f"CBOM analysis error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    typer.echo(
+        f"CBOM Readiness ({report.profile}): score={report.readiness_score}/100, "
+        f"assets={report.total_crypto_assets}, quantum_safe={report.quantum_safe_count}, "
+        f"vulnerable={report.vulnerable_count}"
+    )
+    for finding in report.findings:
+        status_tag = "COMPLIANT" if finding.compliant else "NON-COMPLIANT"
+        deadline_suffix = f" [deadline: {finding.deadline}]" if finding.deadline else ""
+        typer.echo(
+            f"  - [{status_tag}] {finding.asset_name} ({finding.algorithm}, "
+            f"risk={finding.quantum_risk}){deadline_suffix} -> {finding.migration_target}"
+        )
+
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import cast, get_args
 
 from mcp.server.mcpserver import MCPServer
 
+from pqc_kb.cbom import ComplianceProfile, analyze_cbom_dict
 from pqc_kb.ralph.audit import run_audit
 from pqc_kb.retrieval.engine import RetrievalEngine, sync_from_github_release
 from pqc_kb.schemas import CredibilityTier, EntryDomain, OnDemandRunConfig
@@ -17,6 +19,7 @@ mcp = MCPServer("pqc-kb")
 
 _VALID_DOMAINS: tuple[str, ...] = get_args(EntryDomain)
 _VALID_TIERS: tuple[str, ...] = get_args(CredibilityTier)
+_VALID_PROFILES: tuple[str, ...] = get_args(ComplianceProfile)
 
 
 def _resolve_root() -> Path:
@@ -45,6 +48,15 @@ def _parse_tier(min_tier: str | None) -> CredibilityTier | None:
             f"Invalid min_tier '{min_tier}'. Expected one of: {', '.join(_VALID_TIERS)}"
         )
     return cast(CredibilityTier, min_tier)
+
+
+def _parse_profile(profile: str) -> ComplianceProfile:
+    """Validate and narrow a compliance profile string to `ComplianceProfile`."""
+    if profile not in _VALID_PROFILES:
+        raise ValueError(
+            f"Invalid profile '{profile}'. Expected one of: {', '.join(_VALID_PROFILES)}"
+        )
+    return cast(ComplianceProfile, profile)
 
 
 @mcp.tool()
@@ -140,6 +152,24 @@ def trigger_audit(
         dry_run=dry_run,
     )
     return run_audit(_resolve_root(), config).model_dump()
+
+
+@mcp.tool()
+def analyze_cbom(
+    cbom_json: str,
+    profile: str = "nist_ir_8547",
+) -> dict[str, object]:
+    """Analyze a CycloneDX 1.6+ CBOM JSON string for PQC readiness."""
+    parsed_profile = _parse_profile(profile)
+    loaded: object = json.loads(cbom_json)
+    if not isinstance(loaded, dict):
+        raise ValueError("cbom_json must decode to a JSON object")
+    payload: dict[str, object] = {str(k): v for k, v in loaded.items()}  # pyright: ignore[reportUnknownVariableType,reportUnknownArgumentType]
+    return analyze_cbom_dict(
+        payload,
+        root=_resolve_root(),
+        profile=parsed_profile,
+    ).model_dump()
 
 
 def main() -> None:

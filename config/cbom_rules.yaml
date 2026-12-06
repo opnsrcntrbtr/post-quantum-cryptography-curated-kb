@@ -1,0 +1,273 @@
+as_of: "2026-12-06"
+source: "pqc-kb-cbom-rules-v1"
+
+algorithms:
+  RSA-1024:
+    quantum_risk: "critical"
+    nist_ir_8547: "legacy_weak"
+    cnsa_2_0: "non_compliant"
+    bsi_hybrid: "non_compliant"
+    migration_target: "ML-KEM-768 / ML-DSA-65"
+    kb_entry_ids:
+      - "nist-ir-8547-transition"
+      - "nist-fips-203-ml-kem"
+      - "nist-fips-204-ml-dsa"
+
+  RSA-2048:
+    quantum_risk: "high"
+    nist_ir_8547: "deprecated_2030_disallowed_2035"
+    cnsa_2_0: "non_compliant"
+    bsi_hybrid: "non_compliant"
+    migration_target: "ML-KEM-768 / ML-DSA-65"
+    kb_entry_ids:
+      - "nist-ir-8547-transition"
+      - "nsa-cnsa-2-0"
+      - "rbi-cert-in-pqc-readiness"
+
+  RSA-3072:
+    quantum_risk: "high"
+    nist_ir_8547: "deprecated_2030_disallowed_2035"
+    cnsa_2_0: "non_compliant"
+    bsi_hybrid: "non_compliant"
+    migration_target: "ML-KEM-1024 / ML-DSA-87"
+    kb_entry_ids:
+      - "nist-ir-8547-transition"
+      - "nsa-cnsa-2-0"
+
+  RSA-4096:
+    quantum_risk: "high"
+    nist_ir_8547: "deprecated_2030_disallowed_2035"
+    cnsa_2_0: "non_compliant"
+    bsi_hybrid: "non_compliant"
+    migration_target: "ML-KEM-1024 / ML-DSA-87"
+    kb_entry_ids:
+      - "nist-ir-8547-transition"
+      - "nsa-cnsa-2-0"
+
+  ECDSA-P256:
+    quantum_risk: "high"
+    nist_ir_8547: "deprecated_2030_disallowed_2035"
+    cnsa_2_0: "non_compliant"
+    bsi_hybrid: "non_compliant"
+    migration_target: "ML-DSA-65"
+    kb_entry_ids:
+      - "nist-ir-8547-transition"
+      - "nist-fips-204-ml-dsa"
+
+  ECDSA-P384:
+    quantum_risk: "high"
+    nist_ir_8547: "deprecated_2030_disallowed_2035"
+    cnsa_2_0: "non_compliant"
+    bsi_hybrid: "non_compliant"
+    migration_target: "ML-DSA-87"
+    kb_entry_ids:
+      - "nist-ir-8547-transition"
+      - "nsa-cnsa-2-0"
+      - "nist-fips-204-ml-dsa"
+
+  ECDH:
+    quantum_risk: "high"
+    nist_ir_8547: "deprecated_2030_disallowed_2035"
+    cnsa_2_0: "non_compliant"
+    bsi_hybrid: "non_compliant"
+    migration_target: "X25519MLKEM768 or ML-KEM-1024"
+    kb_entry_ids:
+      - "nist-ir-8547-transition"
+      - "bsi-tr-02102-anssi-hybrid"
+      - "nist-fips-203-ml-kem"
+
+  X25519:
+    quantum_risk: "high"
+    nist_ir_8547: "deprecated_2030_disallowed_2035"
+    cnsa_2_0: "non_compliant"
+    bsi_hybrid: "non_compliant"
+    migration_target: "X25519MLKEM768 or ML-KEM-768"
+    kb_entry_ids:
+      - "nist-ir-8547-transition"
+      - "ietf-rfc-10024-tls-mlkem"
+      - "bsi-tr-02102-anssi-hybrid"
+
+  Ed25519:
+    quantum_risk: "high"
+    nist_ir_8547: "deprecated_2030_disallowed_2035"
+    cnsa_2_0: "non_compliant"
+    bsi_hybrid: "non_compliant"
+    migration_target: "ML-DSA-65"
+    kb_entry_ids:
+      - "nist-ir-8547-transition"
+      - "nist-fips-204-ml-dsa"
+      - "ietf-lamps-x509-pqc"
+
+  DH:
+    quantum_risk: "critical"
+    nist_ir_8547: "deprecated_2030_disallowed_2035"
+    cnsa_2_0: "non_compliant"
+    bsi_hybrid: "non_compliant"
+    migration_target: "ML-KEM-768 / X25519MLKEM768"
+    kb_entry_ids:
+      - "nist-ir-8547-transition"
+      - "nist-fips-203-ml-kem"
+
+  AES-128:
+    quantum_risk: "medium"
+    nist_ir_8547: "approved_symmetric_hash"
+    cnsa_2_0: "transitional"
+    bsi_hybrid: "approved_symmetric_hash"
+    migration_target: "AES-256"
+    kb_entry_ids:
+      - "nsa-cnsa-2-0"
+      - "nist-ir-8547-transition"
+
+  AES-256:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_symmetric_hash"
+    cnsa_2_0: "compliant"
+    bsi_hybrid: "approved_symmetric_hash"
+    migration_target: "None (quantum-safe)"
+    kb_entry_ids:
+      - "nsa-cnsa-2-0"
+      - "nist-ir-8547-transition"
+
+  SHA-1:
+    quantum_risk: "critical"
+    nist_ir_8547: "legacy_weak"
+    cnsa_2_0: "non_compliant"
+    bsi_hybrid: "non_compliant"
+    migration_target: "SHA-384 or SHA-256"
+    kb_entry_ids:
+      - "nist-ir-8547-transition"
+      - "nsa-cnsa-2-0"
+
+  SHA-256:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_symmetric_hash"
+    cnsa_2_0: "transitional"
+    bsi_hybrid: "approved_symmetric_hash"
+    migration_target: "SHA-384 (for CNSA 2.0)"
+    kb_entry_ids:
+      - "nsa-cnsa-2-0"
+      - "nist-ir-8547-transition"
+
+  SHA-384:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_symmetric_hash"
+    cnsa_2_0: "compliant"
+    bsi_hybrid: "approved_symmetric_hash"
+    migration_target: "None (quantum-safe)"
+    kb_entry_ids:
+      - "nsa-cnsa-2-0"
+
+  ML-KEM-512:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_pqc"
+    cnsa_2_0: "transitional"
+    bsi_hybrid: "pure_pqc_needs_hybrid"
+    migration_target: "ML-KEM-1024 (CNSA 2.0) or X25519MLKEM768 (BSI hybrid)"
+    kb_entry_ids:
+      - "nist-fips-203-ml-kem"
+      - "nsa-cnsa-2-0"
+      - "bsi-tr-02102-anssi-hybrid"
+
+  ML-KEM-768:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_pqc"
+    cnsa_2_0: "transitional"
+    bsi_hybrid: "pure_pqc_needs_hybrid"
+    migration_target: "ML-KEM-1024 (CNSA 2.0) or X25519MLKEM768 (BSI hybrid)"
+    kb_entry_ids:
+      - "nist-fips-203-ml-kem"
+      - "nsa-cnsa-2-0"
+      - "bsi-tr-02102-anssi-hybrid"
+
+  ML-KEM-1024:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_pqc"
+    cnsa_2_0: "compliant"
+    bsi_hybrid: "pure_pqc_needs_hybrid"
+    migration_target: "None (CNSA 2.0 compliant; pair with ECDHE for BSI hybrid)"
+    kb_entry_ids:
+      - "nist-fips-203-ml-kem"
+      - "nsa-cnsa-2-0"
+      - "bsi-tr-02102-anssi-hybrid"
+
+  ML-DSA-44:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_pqc"
+    cnsa_2_0: "transitional"
+    bsi_hybrid: "pure_pqc_needs_hybrid"
+    migration_target: "ML-DSA-87 (CNSA 2.0)"
+    kb_entry_ids:
+      - "nist-fips-204-ml-dsa"
+      - "nsa-cnsa-2-0"
+
+  ML-DSA-65:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_pqc"
+    cnsa_2_0: "transitional"
+    bsi_hybrid: "pure_pqc_needs_hybrid"
+    migration_target: "ML-DSA-87 (CNSA 2.0)"
+    kb_entry_ids:
+      - "nist-fips-204-ml-dsa"
+      - "nsa-cnsa-2-0"
+      - "bsi-tr-02102-anssi-hybrid"
+
+  ML-DSA-87:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_pqc"
+    cnsa_2_0: "compliant"
+    bsi_hybrid: "pure_pqc_needs_hybrid"
+    migration_target: "None (CNSA 2.0 compliant)"
+    kb_entry_ids:
+      - "nist-fips-204-ml-dsa"
+      - "nsa-cnsa-2-0"
+
+  SLH-DSA:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_pqc"
+    cnsa_2_0: "transitional"
+    bsi_hybrid: "pure_pqc_needs_hybrid"
+    migration_target: "None (NIST FIPS 205 approved)"
+    kb_entry_ids:
+      - "nist-fips-205-slh-dsa"
+
+  X25519MLKEM768:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_hybrid"
+    cnsa_2_0: "transitional"
+    bsi_hybrid: "compliant_hybrid"
+    migration_target: "None (TLS 1.3 hybrid compliant)"
+    kb_entry_ids:
+      - "ietf-rfc-10024-tls-mlkem"
+      - "bsi-tr-02102-anssi-hybrid"
+      - "nist-fips-203-ml-kem"
+
+  mlkem768x25519-sha256:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_hybrid"
+    cnsa_2_0: "transitional"
+    bsi_hybrid: "compliant_hybrid"
+    migration_target: "None (SSH hybrid compliant)"
+    kb_entry_ids:
+      - "ietf-rfc-10042-ssh-mlkem"
+      - "bsi-tr-02102-anssi-hybrid"
+      - "nist-fips-203-ml-kem"
+
+  LMS:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_pqc"
+    cnsa_2_0: "compliant"
+    bsi_hybrid: "pure_pqc_needs_hybrid"
+    migration_target: "None (CNSA 2.0 stateful hash-based signature)"
+    kb_entry_ids:
+      - "nsa-cnsa-2-0"
+      - "nist-ir-8547-transition"
+
+  XMSS:
+    quantum_risk: "quantum_safe"
+    nist_ir_8547: "approved_pqc"
+    cnsa_2_0: "compliant"
+    bsi_hybrid: "pure_pqc_needs_hybrid"
+    migration_target: "None (CNSA 2.0 stateful hash-based signature)"
+    kb_entry_ids:
+      - "nsa-cnsa-2-0"
+      - "nist-ir-8547-transition"
