@@ -56,6 +56,90 @@
       "relation": "references",
       "entry_id": "rbi-cert-in-pqc-readiness",
       "as_of": "2026-12-06"
+    },
+    {
+      "source": "nist-ir-8547-transition",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "nist-ir-8547-transition",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nist-ir-8547-transition",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "references",
+      "entry_id": "nist-ir-8547-transition",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nist-ir-8547-transition",
+      "target": "nist-fips-205-slh-dsa",
+      "relation": "references",
+      "entry_id": "nist-ir-8547-transition",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nist-ir-8547-transition",
+      "target": "rsa-ecdh-key-exchange",
+      "relation": "supersedes",
+      "entry_id": "nist-ir-8547-transition",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nist-hqc-round4-kem",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "nist-hqc-round4-kem",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "ietf-rfc-10024-tls-mlkem",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "implements",
+      "entry_id": "ietf-rfc-10024-tls-mlkem",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "ietf-rfc-10042-ssh-mlkem",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "implements",
+      "entry_id": "ietf-rfc-10042-ssh-mlkem",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "ietf-lamps-x509-pqc",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "implements",
+      "entry_id": "ietf-lamps-x509-pqc",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "ietf-lamps-x509-pqc",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "implements",
+      "entry_id": "ietf-lamps-x509-pqc",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "bsi-tr-02102-anssi-hybrid",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "mandates",
+      "entry_id": "bsi-tr-02102-anssi-hybrid",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "bsi-tr-02102-anssi-hybrid",
+      "target": "ietf-rfc-10024-tls-mlkem",
+      "relation": "references",
+      "entry_id": "bsi-tr-02102-anssi-hybrid",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-cert-in-pqc-readiness",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-cert-in-pqc-readiness",
+      "as_of": "2026-12-06"
     }
   ]
 }

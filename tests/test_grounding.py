@@ -292,3 +292,92 @@ def test_classify_claim_conflicts_separates_divergence_and_contradiction() -> No
 
     assert len(contradictions) == 2
     assert {c.subject_entity for c in contradictions} == {"ML-KEM-768", "ML-DSA-65"}
+
+
+def test_multi_valued_predicates_same_entry_are_additive() -> None:
+    additive_claims = [
+        _make_claim(
+            claim_id="mv-1",
+            entry_id="rbi-2025",
+            subject_entity="RBI",
+            predicate="mandates",
+            claim_text="RBI mandates cryptographic inventory by 2026.",
+        ),
+        _make_claim(
+            claim_id="mv-2",
+            entry_id="rbi-2025",
+            subject_entity="RBI",
+            predicate="mandates",
+            claim_text="RBI mandates crypto-agility roadmap for critical systems.",
+        ),
+        # Single-valued predicate in the same entry still contradicts
+        _make_claim(
+            claim_id="sv-1",
+            entry_id="fips-203",
+            subject_entity="ML-KEM-768",
+            predicate="ciphertext_bytes",
+            claim_text="1088 bytes",
+        ),
+        _make_claim(
+            claim_id="sv-2",
+            entry_id="fips-203",
+            subject_entity="ML-KEM-768",
+            predicate="ciphertext_bytes",
+            claim_text="1184 bytes",
+        ),
+    ]
+
+    assert [w.subject_entity for w in detect_claim_contradictions(additive_claims)] == [
+        "ML-KEM-768"
+    ]
+    contradictions, divergences = classify_claim_conflicts(additive_claims)
+    assert [w.subject_entity for w in contradictions] == ["ML-KEM-768"]
+    assert divergences == []
+
+
+def test_multi_valued_predicate_cross_entry_and_jurisdictional_divergence() -> None:
+    claims = [
+        # Same entry, multi-valued predicate, distinct non-null jurisdictions -> StanceDivergence
+        _make_claim(
+            claim_id="mv-div-1",
+            entry_id="eu-vs-nsa",
+            subject_entity="ML-KEM",
+            predicate="recommends",
+            claim_text="NSA recommends pure ML-KEM.",
+            jurisdiction="US_NSA",
+            stance="pure_pqc",
+        ),
+        _make_claim(
+            claim_id="mv-div-2",
+            entry_id="eu-vs-nsa",
+            subject_entity="ML-KEM",
+            predicate="recommends",
+            claim_text="BSI recommends hybrid ML-KEM.",
+            jurisdiction="EU_BSI",
+            stance="hybrid_required",
+        ),
+        # Different entries, multi-valued predicate, same jurisdiction -> ContradictionWarning
+        _make_claim(
+            claim_id="mv-con-1",
+            entry_id="entry-a",
+            subject_entity="ML-DSA",
+            predicate="supports",
+            claim_text="Supports pure ML-DSA.",
+            jurisdiction="US_NIST",
+        ),
+        _make_claim(
+            claim_id="mv-con-2",
+            entry_id="entry-b",
+            subject_entity="ML-DSA",
+            predicate="supports",
+            claim_text="Supports pre-hash ML-DSA only.",
+            jurisdiction="US_NIST",
+        ),
+    ]
+
+    contradictions, divergences = classify_claim_conflicts(claims)
+    assert len(divergences) == 1
+    assert divergences[0].subject_entity == "ML-KEM"
+    assert divergences[0].jurisdictions == ["US_NSA", "EU_BSI"]
+    assert len(contradictions) == 1
+    assert contradictions[0].subject_entity == "ML-DSA"

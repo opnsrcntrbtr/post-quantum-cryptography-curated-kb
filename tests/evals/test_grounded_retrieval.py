@@ -37,6 +37,36 @@ GOLDEN_QUERIES: list[tuple[str, str, str]] = [
         "nist-fips-204-ml-dsa",
         "clm-fips204-003",
     ),
+    (
+        "NIST IR 8547 RSA ECDSA deprecated 2030-12-31 disallowed 2035-12-31",
+        "nist-ir-8547-transition",
+        "clm-ir8547-001",
+    ),
+    (
+        "HQC Hamming Quasi-Cyclic Round 4 backup KEM 2025-03-11",
+        "nist-hqc-round4-kem",
+        "clm-hqc-001",
+    ),
+    (
+        "X25519MLKEM768 TLS 1.3 NamedGroup 0x11EC RFC 10024",
+        "ietf-rfc-10024-tls-mlkem",
+        "clm-rfc10024-001",
+    ),
+    (
+        "mlkem768x25519-sha256 SSH hybrid key exchange RFC 10042",
+        "ietf-rfc-10042-ssh-mlkem",
+        "clm-rfc10042-001",
+    ),
+    (
+        "RFC 9881 RFC 9935 X.509 ML-DSA ML-KEM SubjectPublicKeyInfo",
+        "ietf-lamps-x509-pqc",
+        "clm-lamps-001",
+    ),
+    (
+        "BSI TR-02102-1 ANSSI mandatory hybrid key establishment",
+        "bsi-tr-02102-anssi-hybrid",
+        "clm-bsianssi-001",
+    ),
 ]
 
 

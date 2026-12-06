@@ -16,6 +16,19 @@ from pqc_kb.schemas import (
     StanceDivergence,
 )
 
+_MULTI_VALUED_PREDICATES: frozenset[str] = frozenset(
+    {
+        "mandates",
+        "defines",
+        "includes",
+        "supports",
+        "recommends",
+        "covers",
+        "references",
+        "specifies",
+    }
+)
+
 
 class GroundingCheckResult(BaseModel):
     """Result of verifying a single claim's `quote_span` against a local snapshot."""
@@ -202,6 +215,9 @@ def detect_claim_contradictions(claims: list[AtomicClaim]) -> list[Contradiction
     for (subject_entity, predicate), group in grouped.items():
         distinct_texts = {normalize_whitespace(c.claim_text) for c in group}
         if len(distinct_texts) > 1:
+            distinct_entries = {c.entry_id for c in group}
+            if len(distinct_entries) == 1 and predicate.lower() in _MULTI_VALUED_PREDICATES:
+                continue
             claim_ids = [c.claim_id for c in group]
             entry_ids = list(dict.fromkeys(c.entry_id for c in group))
             warnings.append(
@@ -270,6 +286,9 @@ def classify_claim_conflicts(
                 )
             )
         else:
+            distinct_entries = {c.entry_id for c in group}
+            if len(distinct_entries) == 1 and predicate.lower() in _MULTI_VALUED_PREDICATES:
+                continue
             entry_ids = list(dict.fromkeys(c.entry_id for c in group))
             contradictions.append(
                 ContradictionWarning(

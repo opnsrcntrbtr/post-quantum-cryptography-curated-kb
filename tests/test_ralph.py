@@ -242,5 +242,83 @@ def test_run_audit_checks_and_filtering(tmp_path: Path) -> None:
     assert filtered_report.entries_checked == 1
     assert filtered_report.stale_entries == []
     assert filtered_report.contradictions == []
+    assert filtered_report.divergences == []
     assert filtered_report.unverified_claim_ids == []
     assert load_ralph_state(root / "queue" / "ralph_state.json").last_mode == "audit"
+
+
+def test_run_audit_separates_divergences_and_ignores_additive_multivalued(
+    tmp_path: Path,
+) -> None:
+    root = _setup_workspace(tmp_path)
+    _write_entry(root, entry_id="nsa-cnsa", domain="compliance", last_verified_at="2026-12-06")
+    _write_entry(root, entry_id="eu-bsi", domain="compliance", last_verified_at="2026-12-06")
+
+    claims = [
+        AtomicClaim(
+            claim_id="clm-div-1",
+            entry_id="nsa-cnsa",
+            subject_entity="PQC Key Establishment",
+            predicate="hybrid_policy",
+            claim_text="NSA CNSA 2.0 prefers pure PQC.",
+            quote_span="NSA CNSA 2.0 prefers pure PQC.",
+            quote_verified=True,
+            source_url="https://example.gov/cnsa",
+            source_sha256="aaa",
+            credibility_tier="T1",
+            as_of="2026-12-06",
+            jurisdiction="US_NSA",
+            stance="pure_pqc",
+        ),
+        AtomicClaim(
+            claim_id="clm-div-2",
+            entry_id="eu-bsi",
+            subject_entity="PQC Key Establishment",
+            predicate="hybrid_policy",
+            claim_text="BSI requires hybrid PQC.",
+            quote_span="BSI requires hybrid PQC.",
+            quote_verified=True,
+            source_url="https://example.eu/bsi",
+            source_sha256="bbb",
+            credibility_tier="T1",
+            as_of="2026-12-06",
+            jurisdiction="EU_BSI",
+            stance="hybrid_required",
+        ),
+        AtomicClaim(
+            claim_id="clm-mv-1",
+            entry_id="nsa-cnsa",
+            subject_entity="CNSA 2.0",
+            predicate="mandates",
+            claim_text="Mandates ML-KEM-1024.",
+            quote_span="Mandates ML-KEM-1024.",
+            quote_verified=True,
+            source_url="https://example.gov/cnsa",
+            source_sha256="aaa",
+            credibility_tier="T1",
+            as_of="2026-12-06",
+        ),
+        AtomicClaim(
+            claim_id="clm-mv-2",
+            entry_id="nsa-cnsa",
+            subject_entity="CNSA 2.0",
+            predicate="mandates",
+            claim_text="Mandates ML-DSA-87.",
+            quote_span="Mandates ML-DSA-87.",
+            quote_verified=True,
+            source_url="https://example.gov/cnsa",
+            source_sha256="aaa",
+            credibility_tier="T1",
+            as_of="2026-12-06",
+        ),
+    ]
+    _ = (root / "kb" / "claims.jsonl").write_text(
+        "".join(c.model_dump_json() + "\n" for c in claims),
+        encoding="utf-8",
+    )
+
+    report = run_audit(root, OnDemandRunConfig(mode="audit", dry_run=True), max_age_days=90)
+    assert report.contradictions == []
+    assert len(report.divergences) == 1
+    assert report.divergences[0].subject_entity == "PQC Key Establishment"
+    assert report.divergences[0].jurisdictions == ["US_NSA", "EU_BSI"]

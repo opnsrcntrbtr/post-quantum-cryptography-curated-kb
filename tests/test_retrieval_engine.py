@@ -527,3 +527,75 @@ def test_sync_from_github_release_missing_or_404(tmp_path: Path) -> None:
     res_no_asset = sync_from_github_release(tmp_path / "s2", repo=repo)
     assert res_no_asset.downloaded is False
     assert "pqc_kb.sqlite.gz" in res_no_asset.message
+
+
+def test_hyphenated_pqc_tokenizer_ml_kem_does_not_match_ml_dsa(tmp_path: Path) -> None:
+    _write_fixture_kb(tmp_path)
+    (tmp_path / "kb" / "entries" / "standards" / "fips-204.md").write_text(
+        "\n".join(
+            [
+                "---",
+                'id: "nist-fips-204-ml-dsa"',
+                'title: "NIST FIPS 204 ML-DSA Standard"',
+                'domain: "standards"',
+                'status: "active"',
+                'credibility_tier: "T1"',
+                "credibility_score: 95",
+                'as_of: "2026-12-06"',
+                'published_at: "2024-08-13"',
+                'last_verified_at: "2026-12-06"',
+                "supersedes: []",
+                "superseded_by: null",
+                'tags: ["ml-dsa", "dilithium", "signatures"]',
+                "sources:",
+                '  - url: "https://csrc.nist.gov/pubs/fips/204/final"',
+                "    sha256: null",
+                '    snapshot_status: "pending"',
+                "    r2_key: null",
+                "    fetched_at: null",
+                '    doc_type: "html"',
+                "---",
+                "NIST FIPS 204 standardizes ML-DSA (ML-DSA-44, ML-DSA-65, ML-DSA-87).",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "kb" / "entries" / "standards" / "ml-kem-params.md").write_text(
+        "\n".join(
+            [
+                "---",
+                'id: "ml-kem-parameter-sets"',
+                'title: "ML-KEM-768 and ML-KEM-1024 Parameters"',
+                'domain: "standards"',
+                'status: "active"',
+                'credibility_tier: "T1"',
+                "credibility_score: 95",
+                'as_of: "2026-12-06"',
+                'published_at: "2024-08-13"',
+                'last_verified_at: "2026-12-06"',
+                "supersedes: []",
+                "superseded_by: null",
+                'tags: ["ml-kem-768", "ml-kem-1024"]',
+                "sources:",
+                '  - url: "https://csrc.nist.gov/pubs/fips/203/final"',
+                "    sha256: null",
+                '    snapshot_status: "pending"',
+                "    r2_key: null",
+                "    fetched_at: null",
+                '    doc_type: "html"',
+                "---",
+                "ML-KEM-768 and ML-KEM-1024 are parameter sets for key encapsulation.",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    engine = RetrievalEngine(tmp_path)
+    resp = engine.search("ML-KEM", limit=10)
+    assert resp.abstain is False
+    returned_ids = {hit.entry_id for hit in resp.results}
+    assert "nist-fips-203" in returned_ids
+    assert "ml-kem-parameter-sets" in returned_ids
+    assert "nist-fips-204-ml-dsa" not in returned_ids

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import cast
 
@@ -18,6 +19,8 @@ from pqc_kb.schemas import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_R2_KEY_RE = re.compile(r"^sha256/([0-9a-f]{2})/([0-9a-f]{64})\.[a-z0-9]+$")
 
 
 def _split_frontmatter(markdown_text: str) -> dict[str, object]:
@@ -63,7 +66,7 @@ def test_configs_and_registry_parse_cleanly() -> None:
 
 def test_seed_entries_claims_graph_and_state_integrity() -> None:
     entry_files = sorted((REPO_ROOT / "kb" / "entries").rglob("*.md"))
-    assert len(entry_files) >= 5
+    assert len(entry_files) >= 11
 
     entries_by_id: dict[str, EntryFrontmatter] = {}
     for entry_file in entry_files:
@@ -79,6 +82,23 @@ def test_seed_entries_claims_graph_and_state_integrity() -> None:
                 assert src.r2_key is None, (
                     f"{entry.id}: pending source must not have invented r2_key"
                 )
+            elif src.snapshot_status == "archived":
+                assert src.sha256 is not None and _SHA256_RE.match(src.sha256), (
+                    f"{entry.id}: archived source must have a valid 64-char hex sha256"
+                )
+                assert src.r2_key is not None, (
+                    f"{entry.id}: archived source must have an r2_key"
+                )
+                m = _R2_KEY_RE.match(src.r2_key)
+                valid_r2 = (
+                    m is not None
+                    and m.group(1) == src.sha256[:2]
+                    and m.group(2) == src.sha256
+                )
+                assert valid_r2, (
+                    f"{entry.id}: archived r2_key {src.r2_key!r} must match "
+                    f"sha256/<prefix>/<digest>.<ext> for {src.sha256}"
+                )
 
     claims_path = REPO_ROOT / "kb" / "claims.jsonl"
     claim_lines = [
@@ -86,7 +106,7 @@ def test_seed_entries_claims_graph_and_state_integrity() -> None:
         for line in claims_path.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
-    assert len(claim_lines) >= 10
+    assert len(claim_lines) >= 24
 
     for line in claim_lines:
         claim = AtomicClaim.model_validate(json.loads(line))
@@ -107,11 +127,19 @@ def test_seed_entries_claims_graph_and_state_integrity() -> None:
         (REPO_ROOT / "kb" / "graph.json").read_text(encoding="utf-8")
     )
     graph = GraphDocument.model_validate(graph_raw)
-    assert len(graph.edges) >= 1
+    assert len(graph.edges) >= 18
+    connected_nodes: set[str] = set()
     for edge in graph.edges:
         assert edge.entry_id in entries_by_id, (
             f"Graph edge {edge.source}->{edge.target} references "
             f"unknown entry_id {edge.entry_id}"
+        )
+        connected_nodes.add(edge.source)
+        connected_nodes.add(edge.target)
+
+    for entry_id in entries_by_id:
+        assert entry_id in connected_nodes, (
+            f"Entry {entry_id} is not connected to any edge in kb/graph.json"
         )
 
     ralph_raw: object = json.loads(

@@ -159,7 +159,7 @@ class SyncResult(BaseModel):
 
 
 def _tokenize(text: str) -> list[str]:
-    return re.findall(r"[a-z0-9]+", text.lower())
+    return re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", text.lower())
 
 
 def _content_tokens(text: str) -> set[str]:
@@ -167,7 +167,7 @@ def _content_tokens(text: str) -> set[str]:
 
 
 def _fts_query(query: str) -> str:
-    tokens = re.findall(r"[A-Za-z0-9_]+", query)
+    tokens = _tokenize(query)
     return " OR ".join(f'"{tok}"' for tok in tokens)
 
 
@@ -178,21 +178,36 @@ def _snippet(text: str, max_len: int = 240) -> str:
     return collapsed[: max_len - 3].rstrip() + "..."
 
 
+def _token_matches(query_tok: str, doc_tokens: set[str]) -> bool:
+    if query_tok in doc_tokens:
+        return True
+    prefix = f"{query_tok}-"
+    return any(doc_tok.startswith(prefix) for doc_tok in doc_tokens)
+
+
 def _score_tokens(
     query_tokens: set[str],
     doc_tokens: set[str],
     *,
     rank: int = 1,
     tier_weight: float = 1.0,
+    query_text: str | None = None,
+    doc_text: str | None = None,
 ) -> float:
     if not query_tokens or not doc_tokens:
         return 0.0
-    matched = len(query_tokens & doc_tokens)
+    matched = sum(1 for tok in query_tokens if _token_matches(tok, doc_tokens))
     if matched == 0:
         return 0.0
     coverage = matched / len(query_tokens)
     rank_factor = 1.0 / (1.0 + (rank - 1) * 0.1)
-    return round((0.7 * coverage + 0.3 * rank_factor) * tier_weight, 4)
+    boost = 0.0
+    if query_text and doc_text:
+        q_norm = " ".join(query_text.lower().split())
+        d_norm = " ".join(doc_text.lower().split())
+        if q_norm and q_norm in d_norm:
+            boost = 0.15
+    return round((0.7 * coverage + 0.3 * rank_factor + boost) * tier_weight, 4)
 
 
 def _tier_allowed(tier: CredibilityTier, min_tier: CredibilityTier | None) -> bool:
@@ -333,6 +348,7 @@ class RetrievalEngine:
             )
         else:
             hits = self._search_lexical(
+                query,
                 query_tokens,
                 domain=domain,
                 min_tier=min_tier,
@@ -435,11 +451,17 @@ class RetrievalEngine:
                         if "url" in first_src_dict:
                             source_url = str(first_src_dict["url"])
 
-                doc_tokens = _content_tokens(
-                    f"{row['title']} {row['domain']} {tags_text} {row['body']}"
-                )
+                entry_text = f"{row['title']} {row['domain']} {tags_text} {row['body']}"
+                doc_tokens = _content_tokens(entry_text)
                 tier_weight = self.config.tier_weights.get(row_tier, 1.0)
-                score = _score_tokens(query_tokens, doc_tokens, rank=rank, tier_weight=tier_weight)
+                score = _score_tokens(
+                    query_tokens,
+                    doc_tokens,
+                    rank=rank,
+                    tier_weight=tier_weight,
+                    query_text=query,
+                    doc_text=entry_text,
+                )
                 if score <= 0.0:
                     continue
 
@@ -496,12 +518,20 @@ class RetrievalEngine:
                 if not include_superseded and row_status == "superseded":
                     continue
 
-                doc_tokens = _content_tokens(
+                claim_text_all = (
                     f"{row['subject_entity']} {row['predicate']} "
                     f"{row['claim_text']} {row['quote_span']}"
                 )
+                doc_tokens = _content_tokens(claim_text_all)
                 tier_weight = self.config.tier_weights.get(row_tier, 1.0)
-                score = _score_tokens(query_tokens, doc_tokens, rank=rank, tier_weight=tier_weight)
+                score = _score_tokens(
+                    query_tokens,
+                    doc_tokens,
+                    rank=rank,
+                    tier_weight=tier_weight,
+                    query_text=query,
+                    doc_text=claim_text_all,
+                )
                 if score <= 0.0:
                     continue
 
@@ -555,6 +585,7 @@ class RetrievalEngine:
 
     def _search_lexical(
         self,
+        query: str,
         query_tokens: set[str],
         *,
         domain: EntryDomain | None,
@@ -575,11 +606,17 @@ class RetrievalEngine:
             if not include_superseded and fm.status == "superseded":
                 continue
 
-            doc_tokens = _content_tokens(
-                f"{fm.id} {fm.title} {fm.domain} {' '.join(fm.tags)} {entry.body}"
-            )
+            entry_text = f"{fm.id} {fm.title} {fm.domain} {' '.join(fm.tags)} {entry.body}"
+            doc_tokens = _content_tokens(entry_text)
             tier_weight = self.config.tier_weights.get(fm.credibility_tier, 1.0)
-            score = _score_tokens(query_tokens, doc_tokens, rank=1, tier_weight=tier_weight)
+            score = _score_tokens(
+                query_tokens,
+                doc_tokens,
+                rank=1,
+                tier_weight=tier_weight,
+                query_text=query,
+                doc_text=entry_text,
+            )
             if score <= 0.0:
                 continue
 
@@ -610,12 +647,20 @@ class RetrievalEngine:
             if not include_superseded and claim.status == "superseded":
                 continue
 
-            doc_tokens = _content_tokens(
+            claim_text_all = (
                 f"{claim.subject_entity} {claim.predicate} "
                 f"{claim.claim_text} {claim.quote_span}"
             )
+            doc_tokens = _content_tokens(claim_text_all)
             tier_weight = self.config.tier_weights.get(claim.credibility_tier, 1.0)
-            score = _score_tokens(query_tokens, doc_tokens, rank=1, tier_weight=tier_weight)
+            score = _score_tokens(
+                query_tokens,
+                doc_tokens,
+                rank=1,
+                tier_weight=tier_weight,
+                query_text=query,
+                doc_text=claim_text_all,
+            )
             if score <= 0.0:
                 continue
 

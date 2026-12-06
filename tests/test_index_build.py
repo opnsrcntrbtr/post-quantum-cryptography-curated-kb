@@ -14,6 +14,7 @@ from pqc_kb.index.build import (
     search_sqlite_index,
 )
 from pqc_kb.index.hf_sync import sync_to_huggingface
+from pqc_kb.loader import load_claims, load_entries
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -32,12 +33,14 @@ def test_hash_embedder_deterministic_and_normalized() -> None:
 
 
 def test_build_index_and_hybrid_search(tmp_path: Path) -> None:
+    expected_entries = len(load_entries(REPO_ROOT / "kb" / "entries"))
+    expected_claims = len(load_claims(REPO_ROOT / "kb" / "claims.jsonl"))
     out_dir = tmp_path / "index"
     embedder = HashEmbedder(dim=384)
     report = build_index(REPO_ROOT, out_dir, embedder=embedder, enable_embeddings=True)
 
-    assert report.entries_indexed == 5
-    assert report.claims_indexed == 12
+    assert report.entries_indexed == expected_entries
+    assert report.claims_indexed == expected_claims
     assert report.edges_indexed >= 4
     assert report.embedding_dim == 384
 
@@ -49,8 +52,8 @@ def test_build_index_and_hybrid_search(tmp_path: Path) -> None:
         table: Any = pq_mod.read_table(parquet_dir / name)
         assert int(table.num_rows) >= 0
 
-    assert int(pq_mod.read_table(parquet_dir / "entries.parquet").num_rows) == 5
-    assert int(pq_mod.read_table(parquet_dir / "claims.parquet").num_rows) == 12
+    assert int(pq_mod.read_table(parquet_dir / "entries.parquet").num_rows) == expected_entries
+    assert int(pq_mod.read_table(parquet_dir / "claims.parquet").num_rows) == expected_claims
 
     query = "ML-KEM FIPS 203"
     q_vec = embedder.embed([query])[0]
@@ -86,11 +89,12 @@ def test_build_index_fallback_cosine_when_sqlite_vec_unavailable(
     assert report.vec_enabled is False
     assert report.embedding_dim == 384
 
+    expected_claims = len(load_claims(REPO_ROOT / "kb" / "claims.jsonl"))
     db_path = Path(report.sqlite_path)
     conn = sqlite3.connect(db_path)
     try:
         count = conn.execute("SELECT COUNT(*) FROM claim_embeddings").fetchone()[0]
-        assert count == 12
+        assert count == expected_claims
     finally:
         conn.close()
 

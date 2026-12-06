@@ -7,15 +7,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from pqc_kb.loader import load_claims, load_entries, load_ralph_state
 from pqc_kb.locking import RalphLock
-from pqc_kb.schemas import EntryFrontmatter, OnDemandRunConfig, RalphState
+from pqc_kb.schemas import EntryFrontmatter, OnDemandRunConfig, RalphState, StanceDivergence
 from pqc_kb.verify.grounding import (
     ContradictionWarning,
     StalenessWarning,
-    detect_claim_contradictions,
+    classify_claim_conflicts,
     detect_stale_entries,
 )
 
@@ -28,6 +28,7 @@ class AuditReport(BaseModel):
     entries_checked: int
     stale_entries: list[StalenessWarning]
     contradictions: list[ContradictionWarning]
+    divergences: list[StanceDivergence] = Field(default_factory=list)
     unverified_claim_ids: list[str]
 
 
@@ -68,7 +69,7 @@ def run_audit(
             as_of_date=now_utc.date(),
             max_age_days=max_age_days,
         )
-        contradictions = detect_claim_contradictions(filtered_claims)
+        contradictions, divergences = classify_claim_conflicts(filtered_claims)
         unverified_claim_ids = [c.claim_id for c in filtered_claims if not c.quote_verified]
 
         if not config.dry_run:
@@ -90,5 +91,6 @@ def run_audit(
             entries_checked=len(filtered_frontmatters),
             stale_entries=stale_entries,
             contradictions=contradictions,
+            divergences=divergences,
             unverified_claim_ids=unverified_claim_ids,
         )
