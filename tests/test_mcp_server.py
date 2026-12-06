@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from pqc_kb import mcp_server
+from pqc_kb.ralph.audit import AuditReport
+from pqc_kb.retrieval.engine import SyncResult
+from pqc_kb.schemas import OnDemandRunConfig
+from pqc_kb.watch.models import WatchReport
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_mcp_server_name() -> None:
+    assert mcp_server.mcp.name == "pqc-kb"
+
+
+def test_search_pqc_kb_returns_results(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PQC_KB_ROOT", str(REPO_ROOT))
+    payload = mcp_server.search_pqc_kb("ML-KEM", domain="standards", min_tier="T1", limit=5)
+    assert payload["query"] == "ML-KEM"
+    from typing import cast
+
+    results = payload["results"]
+    assert isinstance(results, list)
+    assert len(cast(list[object], results)) >= 1
+
+
+def test_search_pqc_kb_invalid_domain_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PQC_KB_ROOT", str(REPO_ROOT))
+    with pytest.raises(ValueError, match="Invalid domain"):
+        mcp_server.search_pqc_kb("ML-KEM", domain="invalid-domain")
+
+
+def test_get_entry_found_and_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PQC_KB_ROOT", str(REPO_ROOT))
+    found = mcp_server.get_entry("nist-fips-203-ml-kem")
+    assert "error" not in found
+
+    missing = mcp_server.get_entry("does-not-exist-xyz")
+    assert "error" in missing
+    assert missing["entry_id"] == "does-not-exist-xyz"
+
+
+def test_verify_claim_returns_verdict(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PQC_KB_ROOT", str(REPO_ROOT))
+    payload = mcp_server.verify_claim("FIPS 203 standardizes ML-KEM")
+    assert payload["claim_text"] == "FIPS 203 standardizes ML-KEM"
+    assert payload["verdict"] in {
+        "supported",
+        "contradicted",
+        "divergent",
+        "insufficient_evidence",
+    }
+
+
+def test_trace_lineage_returns_graph(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PQC_KB_ROOT", str(REPO_ROOT))
+    payload = mcp_server.trace_lineage("nist-fips-203-ml-kem", max_depth=2)
+    assert payload["entity"] == "nist-fips-203-ml-kem"
+    assert payload["depth"] == 2
+    assert isinstance(payload["nodes"], list)
+    assert isinstance(payload["edges"], list)
+
+
+def test_sync_kb_delegates_to_sync_from_github_release(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("PQC_KB_ROOT", str(tmp_path))
+
+    def fake_sync(
+        dest_dir: Path,
+        *,
+        repo: str = "opnsrcntrbtr/post-quantum-cryptography-curated-kb",
+    ) -> SyncResult:
+        assert dest_dir == tmp_path / ".cache" / "index"
+        return SyncResult(
+            repo=repo,
+            tag="v0.1.0",
+            downloaded=True,
+            dest_path=str(dest_dir / "pqc_kb.sqlite"),
+            message="Synced index",
+        )
+
+    monkeypatch.setattr(mcp_server, "sync_from_github_release", fake_sync)
+    payload = mcp_server.sync_kb()
+    assert payload["downloaded"] is True
+    assert payload["tag"] == "v0.1.0"
+
+
+def test_trigger_watch_enforces_max_items_and_no_publish(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PQC_KB_ROOT", str(REPO_ROOT))
+
+    with pytest.raises(ValueError, match="max_items"):
+        mcp_server.trigger_watch(max_items=0)
+
+    with pytest.raises(ValueError, match="max_items"):
+        mcp_server.trigger_watch(max_items=11)
+
+    def fake_run_watch(root: Path, config: OnDemandRunConfig) -> WatchReport:
+        assert root == REPO_ROOT
+        assert config.mode == "watch"
+        assert config.max_items == 3
+        assert config.publish is False
+        assert config.dry_run is True
+        return WatchReport(
+            dry_run=True,
+            sources_polled=1,
+            candidates_found=0,
+            new_items=[],
+            urgent_items=[],
+            skipped_duplicates=0,
+            errors=[],
+        )
+
+    monkeypatch.setattr(mcp_server, "run_watch", fake_run_watch)
+    payload = mcp_server.trigger_watch(source_id="nist-csrc", max_items=3, dry_run=True)
+    assert payload["dry_run"] is True
+    assert payload["sources_polled"] == 1
+
+
+def test_trigger_audit_never_publishes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PQC_KB_ROOT", str(REPO_ROOT))
+
+    def fake_run_audit(root: Path, config: OnDemandRunConfig) -> AuditReport:
+        assert root == REPO_ROOT
+        assert config.mode == "audit"
+        assert config.entry_id == "nist-fips-203"
+        assert config.publish is False
+        assert config.dry_run is True
+        return AuditReport(
+            dry_run=True,
+            entries_checked=1,
+            stale_entries=[],
+            contradictions=[],
+            unverified_claim_ids=[],
+        )
+
+    monkeypatch.setattr(mcp_server, "run_audit", fake_run_audit)
+    payload = mcp_server.trigger_audit(entry_id="nist-fips-203", dry_run=True)
+    assert payload["dry_run"] is True
+    assert payload["entries_checked"] == 1

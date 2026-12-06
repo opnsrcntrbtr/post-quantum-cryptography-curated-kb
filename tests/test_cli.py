@@ -6,6 +6,8 @@ import pytest
 from typer.testing import CliRunner
 
 from pqc_kb.cli import app
+from pqc_kb.ralph.curate import CurateReport
+from pqc_kb.retrieval.engine import SyncResult
 from pqc_kb.schemas import OnDemandRunConfig
 from pqc_kb.watch.models import WatchReport
 
@@ -83,3 +85,99 @@ def test_cli_run_invalid_max_items_rejected() -> None:
 def test_cli_run_unknown_flag_rejected() -> None:
     result = runner.invoke(app, ["run", "watch", "--nonexistent-flag"])
     assert result.exit_code != 0
+
+
+def test_cli_query_succeeds() -> None:
+    result = runner.invoke(
+        app,
+        [
+            "query",
+            "ML-KEM",
+            "--domain",
+            "standards",
+            "--min-tier",
+            "T1",
+            "--limit",
+            "5",
+            "--root",
+            str(REPO_ROOT),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "ML-KEM" in result.output
+
+
+def test_cli_verify_succeeds() -> None:
+    result = runner.invoke(
+        app,
+        ["verify", "FIPS 203 standardizes ML-KEM", "--root", str(REPO_ROOT)],
+    )
+    assert result.exit_code == 0, result.output
+    assert "Verdict:" in result.output
+
+
+def test_cli_lineage_succeeds() -> None:
+    result = runner.invoke(
+        app,
+        ["lineage", "nist-fips-203", "--depth", "2", "--root", str(REPO_ROOT)],
+    )
+    assert result.exit_code == 0, result.output
+    assert "nist-fips-203" in result.output
+
+
+def test_cli_sync_mocked(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def fake_sync(
+        dest_dir: Path,
+        *,
+        repo: str = "opnsrcntrbtr/post-quantum-cryptography-curated-kb",
+    ) -> SyncResult:
+        assert dest_dir == tmp_path / "idx"
+        return SyncResult(
+            repo=repo,
+            tag="v0.1.0",
+            downloaded=True,
+            dest_path=str(dest_dir / "pqc_kb.sqlite"),
+            message="Downloaded index",
+        )
+
+    monkeypatch.setattr("pqc_kb.cli.sync_from_github_release", fake_sync)
+    result = runner.invoke(
+        app,
+        ["sync", "--dest", str(tmp_path / "idx")],
+    )
+    assert result.exit_code == 0, result.output
+    assert "downloaded" in result.output
+    assert "v0.1.0" in result.output
+
+
+def test_cli_run_curate_synthesize_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    sentinel_llm = object()
+    monkeypatch.setattr("pqc_kb.cli.build_llm_client_from_env", lambda: sentinel_llm)
+
+    def fake_run_curate(
+        root: Path,
+        config: OnDemandRunConfig,
+        synthesize: bool = False,
+        llm: object = None,
+    ) -> CurateReport:
+        assert root == REPO_ROOT
+        assert config.mode == "curate"
+        assert synthesize is True
+        assert llm is sentinel_llm
+        return CurateReport(
+            dry_run=True,
+            branch_mode=True,
+            processed=0,
+            qualified=[],
+            rejected=[],
+            skipped=0,
+            errors=[],
+        )
+
+    monkeypatch.setattr("pqc_kb.cli.run_curate", fake_run_curate)
+    result = runner.invoke(
+        app,
+        ["run", "curate", "--dry-run", "--synthesize", "--root", str(REPO_ROOT)],
+    )
+    assert result.exit_code == 0, result.output
+    assert "Curate complete:" in result.output

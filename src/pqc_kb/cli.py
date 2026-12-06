@@ -8,11 +8,13 @@ from pydantic import ValidationError
 
 from pqc_kb.index.build import build_index
 from pqc_kb.index.hf_sync import sync_to_huggingface
+from pqc_kb.llm.client import build_llm_client_from_env
 from pqc_kb.loader import load_ralph_state, load_source_registry, validate_repo
 from pqc_kb.locking import LockAcquisitionError
 from pqc_kb.ralph.audit import run_audit
 from pqc_kb.ralph.curate import run_curate
-from pqc_kb.schemas import EntryDomain, OnDemandRunConfig, RunMode
+from pqc_kb.retrieval.engine import RetrievalEngine, sync_from_github_release
+from pqc_kb.schemas import CredibilityTier, EntryDomain, OnDemandRunConfig, RunMode
 from pqc_kb.watch.runner import run_watch
 
 app = typer.Typer(
@@ -124,6 +126,13 @@ def run(
         bool,
         typer.Option("--dry-run/--no-dry-run", help="Preview execution plan without mutations."),
     ] = False,
+    synthesize: Annotated[
+        bool,
+        typer.Option(
+            "--synthesize/--no-synthesize",
+            help="Use LLM synthesis during curate runs (requires configured LLM env).",
+        ),
+    ] = False,
     root: Annotated[
         Path,
         typer.Option("--root", help="Repository root directory."),
@@ -189,7 +198,8 @@ def run(
 
     if config.mode == "curate":
         try:
-            curate_report = run_curate(root, config)
+            llm_client = build_llm_client_from_env() if synthesize else None
+            curate_report = run_curate(root, config, synthesize=synthesize, llm=llm_client)
         except LockAcquisitionError as exc:
             typer.echo(f"Lock error: {exc}", err=True)
             raise typer.Exit(code=3) from exc
@@ -281,4 +291,135 @@ def index_sync_hf(
         f"HF sync {'preview' if result.dry_run else 'complete'}: "
         f"repo={result.repo_id}, files={len(result.files_uploaded)}, "
         f"commit_url={result.commit_url or 'none'}"
+    )
+
+
+@app.command()
+def query(
+    text: Annotated[
+        str,
+        typer.Argument(help="Search query text."),
+    ],
+    domain: Annotated[
+        str | None,
+        typer.Option("--domain", help="Filter results by PQC KB domain."),
+    ] = None,
+    min_tier: Annotated[
+        str | None,
+        typer.Option("--min-tier", help="Minimum credibility tier (T1, T2, T3, T4)."),
+    ] = None,
+    include_superseded: Annotated[
+        bool,
+        typer.Option(
+            "--include-superseded/--no-include-superseded",
+            help="Include superseded entries in search results.",
+        ),
+    ] = False,
+    limit: Annotated[
+        int,
+        typer.Option("--limit", help="Maximum number of results to return."),
+    ] = 10,
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory."),
+    ] = Path("."),
+) -> None:
+    """Query the curated PQC knowledge base with grounded retrieval."""
+    engine = RetrievalEngine(root)
+    response = engine.search(
+        text,
+        domain=cast(EntryDomain | None, domain),
+        min_tier=cast(CredibilityTier | None, min_tier),
+        include_superseded=include_superseded,
+        limit=limit,
+    )
+    typer.echo(f"Query: {response.query}")
+    if response.abstain:
+        typer.echo(f"Abstained: {response.abstain_reason or 'below threshold'}")
+    for warning in response.supersession_warnings:
+        typer.echo(f"WARNING: {warning}")
+    if not response.results:
+        typer.echo("No results found.")
+        return
+    for idx, hit in enumerate(response.results, start=1):
+        verified_tag = "verified" if hit.quote_verified else "unverified"
+        typer.echo(
+            f"{idx}. [{hit.credibility_tier}] {hit.entry_id} ({hit.kind}, "
+            f"score={hit.score:.3f}, {verified_tag}) - {hit.title}"
+        )
+        typer.echo(f"   {hit.snippet}")
+
+
+@app.command()
+def verify(
+    claim_text: Annotated[
+        str,
+        typer.Argument(help="Claim text to verify against active KB claims."),
+    ],
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory."),
+    ] = Path("."),
+) -> None:
+    """Verify a PQC claim against grounded claims in the knowledge base."""
+    engine = RetrievalEngine(root)
+    result = engine.verify_claim(claim_text)
+    typer.echo(f"Verdict: {result.verdict}")
+    typer.echo(f"Summary: {result.summary}")
+    if result.supporting_claims:
+        typer.echo(f"Supporting claims ({len(result.supporting_claims)}):")
+        for claim in result.supporting_claims:
+            typer.echo(f"  - [{claim.claim_id}] {claim.claim_text}")
+    if result.contradicting_claims:
+        typer.echo(f"Contradicting claims ({len(result.contradicting_claims)}):")
+        for claim in result.contradicting_claims:
+            typer.echo(f"  - [{claim.claim_id}] {claim.claim_text}")
+    if result.divergent_claims:
+        typer.echo(f"Divergent claims ({len(result.divergent_claims)}):")
+        for claim in result.divergent_claims:
+            typer.echo(f"  - [{claim.claim_id}] {claim.claim_text}")
+
+
+@app.command()
+def lineage(
+    entity: Annotated[
+        str,
+        typer.Argument(help="Entity or entry ID to trace in the lineage graph."),
+    ],
+    depth: Annotated[
+        int,
+        typer.Option("--depth", help="Maximum BFS traversal depth."),
+    ] = 3,
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory."),
+    ] = Path("."),
+) -> None:
+    """Trace lineage and dependency edges for an entity in `kb/graph.json`."""
+    engine = RetrievalEngine(root)
+    result = engine.trace_lineage(entity, max_depth=depth)
+    typer.echo(f"Lineage for {result.entity} (depth={result.depth}):")
+    typer.echo(f"  nodes ({len(result.nodes)}): {', '.join(result.nodes) or 'none'}")
+    typer.echo(f"  edges ({len(result.edges)}):")
+    for edge in result.edges:
+        typer.echo(f"    - {edge.source} --[{edge.relation}]--> {edge.target}")
+
+
+@app.command()
+def sync(
+    dest: Annotated[
+        Path,
+        typer.Option("--dest", help="Destination directory for the SQLite index."),
+    ] = Path(".cache/index"),
+    repo: Annotated[
+        str,
+        typer.Option("--repo", help="GitHub repository (owner/name) hosting release indexes."),
+    ] = "opnsrcntrbtr/post-quantum-cryptography-curated-kb",
+) -> None:
+    """Sync the latest prebuilt SQLite index from GitHub Releases."""
+    result = sync_from_github_release(dest, repo=repo)
+    typer.echo(
+        f"Sync {'downloaded' if result.downloaded else 'skipped'}: "
+        f"repo={result.repo}, tag={result.tag}, dest={result.dest_path}, "
+        f"message={result.message}"
     )

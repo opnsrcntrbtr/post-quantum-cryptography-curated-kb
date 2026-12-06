@@ -1,27 +1,30 @@
-"""Lightweight FastAPI web API and single-page Explorer for the PQC Knowledge Base.
+"""Lightweight FastAPI web API and tabbed Explorer for the PQC Knowledge Base.
 
 Designed for Vercel Python serverless deployment: imports only FastAPI, stdlib,
-`pqc_kb.loader`, and `pqc_kb.schemas` (no heavy ML/vector dependencies).
+`pqc_kb.loader`, `pqc_kb.schemas`, and `pqc_kb.retrieval` (zero heavy ML/vector
+dependencies).
 """
 
 from __future__ import annotations
 
 import os
-import re
 from pathlib import Path
-from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
 
 from pqc_kb.loader import (
     ParsedEntry,
     load_claims,
     load_entries,
     load_graph,
-    load_retrieval_config,
     validate_repo,
+)
+from pqc_kb.retrieval import (
+    ClaimVerificationResponse,
+    LineageResponse,
+    RetrievalEngine,
+    SearchResponse,
 )
 from pqc_kb.schemas import (
     AtomicClaim,
@@ -30,54 +33,9 @@ from pqc_kb.schemas import (
     EntryStatus,
     GraphDocument,
     GraphEdge,
-    RetrievalConfig,
 )
 
-app = FastAPI(title="PQC Curated Knowledge Base API", version="0.1.0")
-
-_TIER_RANK: dict[CredibilityTier, int] = {
-    "T1": 4,
-    "T4": 3,
-    "T3": 2,
-    "T2": 1,
-}
-
-_DEFAULT_TIER_WEIGHTS: dict[CredibilityTier, float] = {
-    "T1": 1.3,
-    "T2": 1.0,
-    "T3": 1.15,
-    "T4": 1.2,
-}
-
-_DEFAULT_ABSTAIN_THRESHOLD = 0.35
-
-
-class SearchResultItem(BaseModel):
-    """Single ranked search hit from `/api/search`."""
-
-    kind: Literal["claim", "entry"]
-    id: str
-    entry_id: str
-    title: str
-    domain: EntryDomain
-    status: EntryStatus
-    text: str
-    quote_span: str | None = None
-    quote_verified: bool = False
-    source_url: str
-    credibility_tier: CredibilityTier
-    as_of: str
-    score: float
-
-
-class SearchResponse(BaseModel):
-    """Response payload for `/api/search`."""
-
-    query: str
-    abstain: bool
-    threshold: float
-    total: int
-    results: list[SearchResultItem]
+app = FastAPI(title="PQC Curated Knowledge Base API", version="0.2.0")
 
 
 def get_repo_root() -> Path:
@@ -89,6 +47,10 @@ def get_repo_root() -> Path:
     if (candidate / "kb").exists():
         return candidate
     return Path.cwd()
+
+
+def _get_engine() -> RetrievalEngine:
+    return RetrievalEngine(get_repo_root())
 
 
 def _load_all_entries(root: Path) -> list[ParsedEntry]:
@@ -109,14 +71,6 @@ def _load_graph_doc(root: Path) -> GraphDocument:
     return load_graph(graph_path)
 
 
-def _load_retrieval_settings(root: Path) -> tuple[dict[CredibilityTier, float], float]:
-    config_path = root / "config" / "retrieval.yaml"
-    if config_path.exists():
-        cfg: RetrievalConfig = load_retrieval_config(config_path)
-        return cfg.tier_weights, cfg.abstain_threshold
-    return _DEFAULT_TIER_WEIGHTS, _DEFAULT_ABSTAIN_THRESHOLD
-
-
 def _make_excerpt(body: str, max_chars: int = 280) -> str:
     lines = [
         line.strip()
@@ -127,48 +81,6 @@ def _make_excerpt(body: str, max_chars: int = 280) -> str:
     if len(collapsed) <= max_chars:
         return collapsed
     return collapsed[: max_chars - 3].rstrip() + "..."
-
-
-def _tokenize_query(query: str) -> list[str]:
-    raw_tokens = re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", query.lower())
-    expanded: list[str] = []
-    seen: set[str] = set()
-    for tok in raw_tokens:
-        if tok not in seen:
-            expanded.append(tok)
-            seen.add(tok)
-        if "-" in tok:
-            for part in tok.split("-"):
-                if part and part not in seen:
-                    expanded.append(part)
-                    seen.add(part)
-    return expanded
-
-
-def _score_text(
-    *,
-    query: str,
-    tokens: list[str],
-    searchable_text: str,
-    priority_text: str,
-    tier_weight: float,
-) -> float:
-    if not tokens:
-        return 0.0
-    haystack = searchable_text.lower()
-    priority = priority_text.lower()
-
-    matched = sum(1 for tok in tokens if tok in haystack)
-    if matched == 0:
-        return 0.0
-
-    coverage = matched / len(tokens)
-    priority_hits = sum(1 for tok in tokens if tok in priority)
-    priority_bonus = 0.15 * (priority_hits / len(tokens))
-    phrase_bonus = 0.2 if query.strip().lower() in haystack else 0.0
-
-    raw_score = (coverage + priority_bonus + phrase_bonus) * tier_weight
-    return round(raw_score, 4)
 
 
 @app.get("/api/health")
@@ -216,25 +128,10 @@ def list_entries(
 @app.get("/api/entries/{entry_id}")
 def get_entry(entry_id: str) -> dict[str, object]:
     """Return full entry details, linked claims, and linked lineage graph edges."""
-    root = get_repo_root()
-    entries = _load_all_entries(root)
-    matched_entry = next((e for e in entries if e.frontmatter.id == entry_id), None)
-    if matched_entry is None:
+    detail = _get_engine().get_entry(entry_id)
+    if detail is None:
         raise HTTPException(status_code=404, detail=f"Entry '{entry_id}' not found")
-
-    claims = [c.model_dump() for c in _load_all_claims(root) if c.entry_id == entry_id]
-    graph = _load_graph_doc(root)
-    edges = [
-        e.model_dump()
-        for e in graph.edges
-        if e.entry_id == entry_id or e.source == entry_id or e.target == entry_id
-    ]
-    return {
-        "frontmatter": matched_entry.frontmatter.model_dump(),
-        "body": matched_entry.body,
-        "claims": claims,
-        "edges": edges,
-    }
+    return detail
 
 
 @app.get("/api/claims")
@@ -285,136 +182,31 @@ def search_kb(
     include_superseded: bool = False,
     limit: int = Query(default=10, ge=1, le=100),
 ) -> SearchResponse:
-    """Deterministic lexical + tier-weighted search across entries and atomic claims."""
-    root = get_repo_root()
-    tier_weights, threshold = _load_retrieval_settings(root)
-    tokens = _tokenize_query(q)
-    if not tokens:
-        return SearchResponse(
-            query=q,
-            abstain=True,
-            threshold=threshold,
-            total=0,
-            results=[],
-        )
-
-    entries = _load_all_entries(root)
-    entries_by_id: dict[str, ParsedEntry] = {e.frontmatter.id: e for e in entries}
-    claims = _load_all_claims(root)
-
-    claims_by_entry: dict[str, list[AtomicClaim]] = {}
-    for claim in claims:
-        claims_by_entry.setdefault(claim.entry_id, []).append(claim)
-
-    min_rank = _TIER_RANK[min_tier] if min_tier is not None else 0
-    candidates: list[SearchResultItem] = []
-
-    for claim in claims:
-        parent = entries_by_id.get(claim.entry_id)
-        if parent is None:
-            continue
-        if not include_superseded and (
-            claim.status in ("superseded", "retracted")
-            or parent.frontmatter.status in ("superseded", "retracted")
-        ):
-            continue
-        if domain is not None and parent.frontmatter.domain != domain:
-            continue
-        if _TIER_RANK[claim.credibility_tier] < min_rank:
-            continue
-
-        searchable = " ".join(
-            [
-                claim.subject_entity,
-                claim.predicate,
-                claim.claim_text,
-                claim.quote_span,
-                parent.frontmatter.title,
-                " ".join(parent.frontmatter.tags),
-            ]
-        )
-        priority = f"{claim.subject_entity} {parent.frontmatter.title}"
-        score = _score_text(
-            query=q,
-            tokens=tokens,
-            searchable_text=searchable,
-            priority_text=priority,
-            tier_weight=tier_weights.get(claim.credibility_tier, 1.0),
-        )
-        if score >= threshold:
-            candidates.append(
-                SearchResultItem(
-                    kind="claim",
-                    id=claim.claim_id,
-                    entry_id=claim.entry_id,
-                    title=parent.frontmatter.title,
-                    domain=parent.frontmatter.domain,
-                    status=claim.status,
-                    text=claim.claim_text,
-                    quote_span=claim.quote_span,
-                    quote_verified=claim.quote_verified,
-                    source_url=claim.source_url,
-                    credibility_tier=claim.credibility_tier,
-                    as_of=claim.as_of,
-                    score=score,
-                )
-            )
-
-    for entry in entries:
-        fm = entry.frontmatter
-        if not include_superseded and fm.status in ("superseded", "retracted"):
-            continue
-        if domain is not None and fm.domain != domain:
-            continue
-        if _TIER_RANK[fm.credibility_tier] < min_rank:
-            continue
-
-        searchable = " ".join(
-            [
-                fm.id,
-                fm.title,
-                " ".join(fm.tags),
-                entry.body,
-            ]
-        )
-        priority = f"{fm.title} {' '.join(fm.tags)}"
-        score = _score_text(
-            query=q,
-            tokens=tokens,
-            searchable_text=searchable,
-            priority_text=priority,
-            tier_weight=tier_weights.get(fm.credibility_tier, 1.0),
-        )
-        if score >= threshold:
-            linked_claims = claims_by_entry.get(fm.id, [])
-            first_claim = linked_claims[0] if linked_claims else None
-            candidates.append(
-                SearchResultItem(
-                    kind="entry",
-                    id=fm.id,
-                    entry_id=fm.id,
-                    title=fm.title,
-                    domain=fm.domain,
-                    status=fm.status,
-                    text=_make_excerpt(entry.body),
-                    quote_span=first_claim.quote_span if first_claim else None,
-                    quote_verified=first_claim.quote_verified if first_claim else False,
-                    source_url=fm.sources[0].url,
-                    credibility_tier=fm.credibility_tier,
-                    as_of=fm.as_of,
-                    score=score,
-                )
-            )
-
-    candidates.sort(key=lambda item: (-item.score, item.id))
-    ranked = candidates[:limit]
-    return SearchResponse(
-        query=q,
-        abstain=len(ranked) == 0,
-        threshold=threshold,
-        total=len(ranked),
-        results=ranked,
+    """Delegate grounded search across entries and atomic claims to RetrievalEngine."""
+    return _get_engine().search(
+        q,
+        domain=domain,
+        min_tier=min_tier,
+        include_superseded=include_superseded,
+        limit=limit,
     )
+
+
+@app.get("/api/verify", response_model=ClaimVerificationResponse)
+def verify_claim_endpoint(
+    claim: str = Query(..., min_length=1),
+) -> ClaimVerificationResponse:
+    """Verify a natural-language PQC claim against active KB atomic claims."""
+    return _get_engine().verify_claim(claim)
+
+
+@app.get("/api/lineage/{entity_id}", response_model=LineageResponse)
+def trace_lineage_endpoint(
+    entity_id: str,
+    depth: int = Query(default=3, ge=0, le=10),
+) -> LineageResponse:
+    """Trace BFS lineage subgraph for an entity up to `depth` hops."""
+    return _get_engine().trace_lineage(entity_id, max_depth=depth)
 
 
 _EXPLORER_HTML = """<!DOCTYPE html>
@@ -471,6 +263,31 @@ _EXPLORER_HTML = """<!DOCTYPE html>
     }
     .pill.ok { border-color: var(--ok); color: var(--ok); }
     .pill.warn { border-color: var(--warn); color: var(--warn); }
+    .pill.bad { border-color: var(--bad); color: var(--bad); }
+    .tabs {
+      max-width: 1200px;
+      margin: 1rem auto 0 auto;
+      padding: 0 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 0.375rem;
+      padding: 0.55rem 1rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--accent); }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #071024;
+      border-color: var(--accent);
+    }
     main {
       max-width: 1200px;
       margin: 0 auto;
@@ -478,6 +295,8 @@ _EXPLORER_HTML = """<!DOCTYPE html>
       display: grid;
       gap: 1.25rem;
     }
+    .tab-panel { display: none; gap: 1.25rem; }
+    .tab-panel.active { display: grid; }
     .controls {
       display: grid;
       grid-template-columns: 2fr 1fr 1fr auto auto;
@@ -487,6 +306,20 @@ _EXPLORER_HTML = """<!DOCTYPE html>
       border: 1px solid var(--border);
       border-radius: 0.5rem;
       align-items: center;
+    }
+    .controls-inline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      background: var(--surface);
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      align-items: center;
+    }
+    .controls-inline input[type="search"],
+    .controls-inline input[type="text"] {
+      flex: 1 1 320px;
     }
     @media (max-width: 820px) {
       .controls { grid-template-columns: 1fr; }
@@ -499,14 +332,14 @@ _EXPLORER_HTML = """<!DOCTYPE html>
       color: var(--text);
       font-size: 0.9rem;
     }
-    button {
+    button.primary {
       background: var(--accent);
       color: #071024;
       font-weight: 600;
       border: none;
       cursor: pointer;
     }
-    button:hover { opacity: 0.92; }
+    button.primary:hover { opacity: 0.92; }
     .grid-two {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -543,6 +376,7 @@ _EXPLORER_HTML = """<!DOCTYPE html>
       font-size: 0.75rem;
       color: var(--muted);
       margin-bottom: 0.4rem;
+      align-items: center;
     }
     .badge {
       padding: 0.1rem 0.45rem;
@@ -551,8 +385,18 @@ _EXPLORER_HTML = """<!DOCTYPE html>
       border: 1px solid var(--border);
       font-weight: 600;
     }
+    .badge.tier-T1 { border-color: var(--ok); color: var(--ok); }
+    .badge.tier-T4 { border-color: var(--accent); color: var(--accent); }
+    .badge.tier-T3 { border-color: var(--muted); color: var(--text); }
+    .badge.tier-T2 { border-color: var(--warn); color: var(--warn); }
     .badge.verified { border-color: var(--ok); color: var(--ok); }
     .badge.pending { border-color: var(--warn); color: var(--warn); }
+    .badge.tag-jurisdiction { border-color: var(--accent); color: var(--accent); }
+    .badge.tag-stance { border-color: var(--warn); color: var(--warn); }
+    .badge.verdict-supported { border-color: var(--ok); color: var(--ok); }
+    .badge.verdict-contradicted { border-color: var(--bad); color: var(--bad); }
+    .badge.verdict-divergent { border-color: var(--warn); color: var(--warn); }
+    .badge.verdict-insufficient_evidence { border-color: var(--muted); color: var(--muted); }
     blockquote {
       margin: 0.5rem 0 0 0;
       padding: 0.45rem 0.75rem;
@@ -568,7 +412,23 @@ _EXPLORER_HTML = """<!DOCTYPE html>
       background: rgba(251, 191, 36, 0.1);
       color: var(--warn);
       font-size: 0.9rem;
+      margin-bottom: 0.75rem;
     }
+    .node-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 0.75rem;
+    }
+    .node-pill {
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .node-pill:hover { border-color: var(--accent); color: var(--accent); }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -605,80 +465,151 @@ _EXPLORER_HTML = """<!DOCTYPE html>
     </div>
   </header>
 
+  <nav class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="search" onclick="switchTab('search')">
+      Grounded Search
+    </button>
+    <button class="tab-btn" data-tab="verify" onclick="switchTab('verify')">
+      Claim Verifier
+    </button>
+    <button class="tab-btn" data-tab="entries" onclick="switchTab('entries')">
+      Entries &amp; Citations
+    </button>
+    <button class="tab-btn" data-tab="lineage" onclick="switchTab('lineage')">
+      Lineage Graph
+    </button>
+  </nav>
+
   <main>
-    <form id="search-form" class="controls">
-      <input
-        id="search-input"
-        type="search"
-        placeholder="Search PQC claims & entries (e.g. ML-KEM-768, FIPS 204, CNSA 2.0)..."
-      />
-      <select id="domain-filter">
-        <option value="">All Domains</option>
-        <option value="standards">standards</option>
-        <option value="algorithms">algorithms</option>
-        <option value="implementations">implementations</option>
-        <option value="vulnerabilities">vulnerabilities</option>
-        <option value="compliance">compliance</option>
-        <option value="migration">migration</option>
-      </select>
-      <select id="tier-filter">
-        <option value="">All Tiers</option>
-        <option value="T1">T1 (Standards / Regulators)</option>
-        <option value="T4">T4 (Peer-Reviewed)</option>
-        <option value="T3">T3 (OSS Libraries / Advisories)</option>
-        <option value="T2">T2 (Preprints / Blogs)</option>
-      </select>
-      <label style="font-size: 0.85rem; display: flex; gap: 0.35rem; align-items: center;">
-        <input id="superseded-toggle" type="checkbox" /> Include superseded
-      </label>
-      <button type="submit">Search</button>
-    </form>
+    <div id="tab-search" class="tab-panel active">
+      <form id="search-form" class="controls">
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search PQC claims & entries (e.g. ML-KEM-768, FIPS 204, CNSA 2.0)..."
+        />
+        <select id="domain-filter">
+          <option value="">All Domains</option>
+          <option value="standards">standards</option>
+          <option value="algorithms">algorithms</option>
+          <option value="implementations">implementations</option>
+          <option value="vulnerabilities">vulnerabilities</option>
+          <option value="compliance">compliance</option>
+          <option value="migration">migration</option>
+        </select>
+        <select id="tier-filter">
+          <option value="">All Tiers</option>
+          <option value="T1">T1 (Standards / Regulators)</option>
+          <option value="T4">T4 (Peer-Reviewed)</option>
+          <option value="T3">T3 (OSS Libraries / Advisories)</option>
+          <option value="T2">T2 (Preprints / Blogs)</option>
+        </select>
+        <label style="font-size: 0.85rem; display: flex; gap: 0.35rem; align-items: center;">
+          <input id="superseded-toggle" type="checkbox" /> Include superseded
+        </label>
+        <button type="submit" class="primary">Search</button>
+      </form>
 
-    <section id="search-results-section" style="display:none;">
-      <h2>Search Results</h2>
-      <div id="search-results"></div>
-    </section>
-
-    <div class="grid-two">
-      <section>
-        <h2>Curated KB Entries</h2>
-        <div id="entries-list">Loading entries...</div>
-      </section>
-      <section>
-        <h2>Entry &amp; Grounded Claims Inspector</h2>
-        <div id="entry-detail" class="subtitle">
-          Select an entry to inspect its full text, atomic claims, and quote verification status.
+      <section id="search-results-section">
+        <h2>Grounded Search Results</h2>
+        <div id="search-results" class="subtitle">
+          Enter a query above to run tier-weighted grounded search with abstention.
         </div>
       </section>
     </div>
 
-    <section>
-      <h2>Lineage &amp; Dependency Graph</h2>
-      <div style="margin-bottom: 0.75rem;">
+    <div id="tab-verify" class="tab-panel">
+      <form id="verify-form" class="controls-inline">
         <input
-          id="graph-entity-filter"
+          id="verify-input"
           type="search"
-          placeholder="Filter graph by entity (e.g. nist-fips-203-ml-kem)..."
-          style="width: 100%; max-width: 420px;"
+          placeholder="Enter a PQC claim to verify (e.g. FIPS 203 standardizes ML-KEM-768)..."
         />
+        <button type="submit" class="primary">Verify Claim</button>
+      </form>
+      <section>
+        <h2>Claim Verification Verdict</h2>
+        <div id="verify-results" class="subtitle">
+          Submit a claim to check supporting, contradicting, and jurisdictionally divergent
+          evidence.
+        </div>
+      </section>
+    </div>
+
+    <div id="tab-entries" class="tab-panel">
+      <div class="controls-inline">
+        <select id="entries-domain-filter">
+          <option value="">All Domains</option>
+          <option value="standards">standards</option>
+          <option value="algorithms">algorithms</option>
+          <option value="implementations">implementations</option>
+          <option value="vulnerabilities">vulnerabilities</option>
+          <option value="compliance">compliance</option>
+          <option value="migration">migration</option>
+        </select>
+        <select id="entries-tier-filter">
+          <option value="">All Tiers</option>
+          <option value="T1">T1 (Standards / Regulators)</option>
+          <option value="T4">T4 (Peer-Reviewed)</option>
+          <option value="T3">T3 (OSS Libraries / Advisories)</option>
+          <option value="T2">T2 (Preprints / Blogs)</option>
+        </select>
       </div>
-      <div style="overflow-x: auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Source</th>
-              <th>Relation</th>
-              <th>Target</th>
-              <th>Entry ID</th>
-              <th>As Of</th>
-            </tr>
-          </thead>
-          <tbody id="graph-tbody">
-            <tr><td colspan="5">Loading graph...</td></tr>
-          </tbody>
-        </table>
+      <div class="grid-two">
+        <section>
+          <h2>Curated KB Entries</h2>
+          <div id="entries-list">Loading entries...</div>
+        </section>
+        <section>
+          <h2>Entry &amp; Grounded Claims Inspector</h2>
+          <div id="entry-detail" class="subtitle">
+            Select an entry to inspect its full text, atomic claims, and quote verification status.
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
+
+    <div id="tab-lineage" class="tab-panel">
+      <form id="lineage-form" class="controls-inline">
+        <input
+          id="lineage-entity-input"
+          type="search"
+          placeholder="Trace entity (e.g. nist-fips-203-ml-kem) or blank for full graph..."
+        />
+        <label style="font-size:0.85rem; display:flex; align-items:center; gap:0.4rem;">
+          Depth
+          <input
+            id="lineage-depth-input"
+            type="number"
+            min="0"
+            max="10"
+            value="3"
+            style="width:72px;"
+          />
+        </label>
+        <button type="submit" class="primary">Trace Lineage</button>
+      </form>
+      <section>
+        <h2>Lineage &amp; Dependency Graph</h2>
+        <div id="lineage-nodes" class="node-list"></div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Relation</th>
+                <th>Target</th>
+                <th>Entry ID</th>
+                <th>As Of</th>
+              </tr>
+            </thead>
+            <tbody id="graph-tbody">
+              <tr><td colspan="5">Loading graph...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </main>
 
   <script>
@@ -691,10 +622,37 @@ _EXPLORER_HTML = """<!DOCTYPE html>
         .replace(/'/g, "&#39;");
     }
 
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".tab-panel").forEach(panel => {
+        panel.classList.toggle("active", panel.id === `tab-${tabName}`);
+      });
+    }
+
+    function tierBadge(tier, score) {
+      const t = escapeHtml(tier);
+      const label = score !== undefined && score !== null ? `${t} (${escapeHtml(score)})` : t;
+      return `<span class="badge tier-${t}">${label}</span>`;
+    }
+
     function verificationBadge(verified) {
       return verified
         ? '<span class="badge verified">quote_verified: true</span>'
         : '<span class="badge pending">quote_verified: false (pending)</span>';
+    }
+
+    function jurisdictionAndStanceBadges(item) {
+      const parts = [];
+      if (item.jurisdiction) {
+        const jur = escapeHtml(item.jurisdiction);
+        parts.push(`<span class="badge tag-jurisdiction">jurisdiction: ${jur}</span>`);
+      }
+      if (item.stance) {
+        parts.push(`<span class="badge tag-stance">stance: ${escapeHtml(item.stance)}</span>`);
+      }
+      return parts.join("");
     }
 
     async function loadHealth() {
@@ -716,8 +674,8 @@ _EXPLORER_HTML = """<!DOCTYPE html>
     }
 
     async function loadEntries() {
-      const domain = document.getElementById("domain-filter").value;
-      const tier = document.getElementById("tier-filter").value;
+      const domain = document.getElementById("entries-domain-filter").value;
+      const tier = document.getElementById("entries-tier-filter").value;
       const params = new URLSearchParams();
       if (domain) params.set("domain", domain);
       if (tier) params.set("tier", tier);
@@ -734,11 +692,9 @@ _EXPLORER_HTML = """<!DOCTYPE html>
         container.innerHTML = entries.map(item => {
           const fm = item.frontmatter;
           return `
-            <div class="card clickable" onclick="loadEntryDetail('${escapeHtml(fm.id)}')">
+            <div class="card clickable" onclick="openEntry('${escapeHtml(fm.id)}')">
               <div class="meta">
-                <span class="badge">
-                  ${escapeHtml(fm.credibility_tier)} (${escapeHtml(fm.credibility_score)})
-                </span>
+                ${tierBadge(fm.credibility_tier, fm.credibility_score)}
                 <span class="badge">${escapeHtml(fm.domain)}</span>
                 <span class="badge">${escapeHtml(fm.status)}</span>
                 <span>as_of ${escapeHtml(fm.as_of)}</span>
@@ -753,6 +709,11 @@ _EXPLORER_HTML = """<!DOCTYPE html>
       } catch (err) {
         container.innerHTML = '<div class="abstain-banner">Error loading entries.</div>';
       }
+    }
+
+    function openEntry(entryId) {
+      switchTab("entries");
+      loadEntryDetail(entryId);
     }
 
     async function loadEntryDetail(entryId) {
@@ -772,8 +733,9 @@ _EXPLORER_HTML = """<!DOCTYPE html>
               <div class="card">
                 <div class="meta">
                   <span class="badge">${escapeHtml(c.claim_id)}</span>
-                  <span class="badge">${escapeHtml(c.credibility_tier)}</span>
+                  ${tierBadge(c.credibility_tier)}
                   ${verificationBadge(c.quote_verified)}
+                  ${jurisdictionAndStanceBadges(c)}
                 </div>
                 <div>${escapeHtml(c.claim_text)}</div>
                 <blockquote>${escapeHtml(c.quote_span)}</blockquote>
@@ -789,10 +751,9 @@ _EXPLORER_HTML = """<!DOCTYPE html>
         container.innerHTML = `
           <div class="meta">
             <span class="badge">${escapeHtml(fm.id)}</span>
-            <span class="badge">
-              ${escapeHtml(fm.credibility_tier)} (${escapeHtml(fm.credibility_score)})
-            </span>
+            ${tierBadge(fm.credibility_tier, fm.credibility_score)}
             <span class="badge">${escapeHtml(fm.domain)}</span>
+            <span class="badge">${escapeHtml(fm.status)}</span>
           </div>
           <h3 style="margin:0.25rem 0 0.5rem 0;">${escapeHtml(fm.title)}</h3>
           <pre class="entry-body">${escapeHtml(data.body)}</pre>
@@ -807,14 +768,12 @@ _EXPLORER_HTML = """<!DOCTYPE html>
     async function runSearch(event) {
       if (event) event.preventDefault();
       const q = document.getElementById("search-input").value.trim();
-      const section = document.getElementById("search-results-section");
       const container = document.getElementById("search-results");
       if (!q) {
-        section.style.display = "none";
-        loadEntries();
+        container.innerHTML =
+          '<div class="subtitle">Enter a query above to run tier-weighted grounded search.</div>';
         return;
       }
-      section.style.display = "block";
       const params = new URLSearchParams({ q });
       const domain = document.getElementById("domain-filter").value;
       const tier = document.getElementById("tier-filter").value;
@@ -827,56 +786,142 @@ _EXPLORER_HTML = """<!DOCTYPE html>
         const res = await fetch(`/api/search?${params.toString()}`);
         const data = await res.json();
         if (data.abstain) {
-          const thr = escapeHtml(data.threshold);
-          const qText = escapeHtml(data.query);
-          container.innerHTML =
-            `<div class="abstain-banner">` +
-            `Abstained: no grounded results met threshold (${thr}) for "${qText}".</div>`;
+          const reason = escapeHtml(data.abstain_reason || "No grounded results met threshold.");
+          container.innerHTML = `<div class="abstain-banner">Abstained: ${reason}</div>`;
           return;
         }
-        container.innerHTML = data.results.map(r => `
-          <div class="card clickable" onclick="loadEntryDetail('${escapeHtml(r.entry_id)}')">
+        const warningsHtml = (data.supersession_warnings || []).map(
+          w => `<div class="abstain-banner">${escapeHtml(w)}</div>`
+        ).join("");
+        const resultsHtml = data.results.map(r => `
+          <div class="card clickable" onclick="openEntry('${escapeHtml(r.entry_id)}')">
             <div class="meta">
               <span class="badge">${escapeHtml(r.kind)}</span>
-              <span class="badge">${escapeHtml(r.credibility_tier)}</span>
+              ${tierBadge(r.credibility_tier, r.credibility_score)}
               <span class="badge">${escapeHtml(r.domain)}</span>
+              <span class="badge">${escapeHtml(r.status)}</span>
               <span class="badge">score: ${escapeHtml(r.score)}</span>
               ${verificationBadge(r.quote_verified)}
+              ${jurisdictionAndStanceBadges(r)}
               <span>as_of ${escapeHtml(r.as_of)}</span>
             </div>
             <strong>${escapeHtml(r.title)}</strong>
-            <div style="margin-top:0.35rem;">${escapeHtml(r.text)}</div>
+            <div style="margin-top:0.35rem;">${escapeHtml(r.snippet)}</div>
             ${r.quote_span ? `<blockquote>${escapeHtml(r.quote_span)}</blockquote>` : ""}
-            <div class="meta" style="margin-top:0.4rem;">
-              <a href="${escapeHtml(r.source_url)}" target="_blank" rel="noopener noreferrer">
-                ${escapeHtml(r.source_url)}
-              </a>
-            </div>
+            ${r.source_url ? `
+              <div class="meta" style="margin-top:0.4rem;">
+                <a href="${escapeHtml(r.source_url)}" target="_blank" rel="noopener noreferrer">
+                  ${escapeHtml(r.source_url)}
+                </a>
+              </div>
+            ` : ""}
           </div>
         `).join("");
+        container.innerHTML = warningsHtml + resultsHtml;
       } catch (err) {
         container.innerHTML = '<div class="abstain-banner">Error running search.</div>';
       }
     }
 
-    async function loadGraph() {
-      const entity = document.getElementById("graph-entity-filter").value.trim();
-      const url = entity ? `/api/graph?entity=${encodeURIComponent(entity)}` : "/api/graph";
+    function renderClaimGroup(title, claims) {
+      if (!claims || !claims.length) return "";
+      const cards = claims.map(c => `
+        <div class="card clickable" onclick="openEntry('${escapeHtml(c.entry_id)}')">
+          <div class="meta">
+            <span class="badge">${escapeHtml(c.claim_id)}</span>
+            ${tierBadge(c.credibility_tier)}
+            ${verificationBadge(c.quote_verified)}
+            ${jurisdictionAndStanceBadges(c)}
+            <span>as_of ${escapeHtml(c.as_of)}</span>
+          </div>
+          <div>${escapeHtml(c.claim_text)}</div>
+          <blockquote>${escapeHtml(c.quote_span)}</blockquote>
+          <div class="meta" style="margin-top:0.4rem;">
+            <a href="${escapeHtml(c.source_url)}" target="_blank" rel="noopener noreferrer">
+              ${escapeHtml(c.source_url)}
+            </a>
+          </div>
+        </div>
+      `).join("");
+      return (
+        `<h3 style="margin:0.9rem 0 0.5rem 0;">` +
+        `${escapeHtml(title)} (${claims.length})</h3>${cards}`
+      );
+    }
+
+    async function runVerify(event) {
+      if (event) event.preventDefault();
+      const claim = document.getElementById("verify-input").value.trim();
+      const container = document.getElementById("verify-results");
+      if (!claim) {
+        container.innerHTML = '<div class="subtitle">Enter a claim above to verify it.</div>';
+        return;
+      }
+      container.innerHTML = '<div class="subtitle">Verifying claim...</div>';
+      try {
+        const res = await fetch(`/api/verify?claim=${encodeURIComponent(claim)}`);
+        const data = await res.json();
+        const verdict = escapeHtml(data.verdict);
+        container.innerHTML = `
+          <div class="meta" style="margin-bottom:0.75rem;">
+            <span class="badge verdict-${verdict}">verdict: ${verdict}</span>
+            <span>${escapeHtml(data.summary)}</span>
+          </div>
+          ${renderClaimGroup("Supporting Claims", data.supporting_claims)}
+          ${renderClaimGroup("Contradicting Claims", data.contradicting_claims)}
+          ${renderClaimGroup("Divergent Claims", data.divergent_claims)}
+        `;
+      } catch (err) {
+        container.innerHTML = '<div class="abstain-banner">Error verifying claim.</div>';
+      }
+    }
+
+    function traceEntity(entityId) {
+      document.getElementById("lineage-entity-input").value = entityId;
+      loadLineage();
+    }
+
+    async function loadLineage(event) {
+      if (event) event.preventDefault();
+      const entity = document.getElementById("lineage-entity-input").value.trim();
+      const depth = document.getElementById("lineage-depth-input").value || "3";
+      const nodesDiv = document.getElementById("lineage-nodes");
       const tbody = document.getElementById("graph-tbody");
       try {
+        const url = entity
+          ? `/api/lineage/${encodeURIComponent(entity)}?depth=${encodeURIComponent(depth)}`
+          : "/api/graph";
         const res = await fetch(url);
         const data = await res.json();
-        if (!data.edges.length) {
+        if (data.nodes && data.nodes.length) {
+          nodesDiv.innerHTML = data.nodes.map(n => `
+            <span class="node-pill" onclick="traceEntity('${escapeHtml(n)}')">
+              ${escapeHtml(n)}
+            </span>
+          `).join("");
+        } else {
+          nodesDiv.innerHTML = "";
+        }
+        const edges = data.edges || [];
+        if (!edges.length) {
           tbody.innerHTML = '<tr><td colspan="5">No matching edges.</td></tr>';
           return;
         }
-        tbody.innerHTML = data.edges.map(e => `
+        tbody.innerHTML = edges.map(e => `
           <tr>
-            <td>${escapeHtml(e.source)}</td>
-            <td><span class="badge">${escapeHtml(e.relation)}</span></td>
-            <td>${escapeHtml(e.target)}</td>
             <td>
-              <a href="#" onclick="loadEntryDetail('${escapeHtml(e.entry_id)}'); return false;">
+              <a href="#" onclick="traceEntity('${escapeHtml(e.source)}'); return false;">
+                ${escapeHtml(e.source)}
+              </a>
+            </td>
+            <td><span class="badge">${escapeHtml(e.relation)}</span></td>
+            <td>
+              <a href="#" onclick="traceEntity('${escapeHtml(e.target)}'); return false;">
+                ${escapeHtml(e.target)}
+              </a>
+            </td>
+            <td>
+              <a href="#" onclick="openEntry('${escapeHtml(e.entry_id)}'); return false;">
                 ${escapeHtml(e.entry_id)}
               </a>
             </td>
@@ -884,24 +929,19 @@ _EXPLORER_HTML = """<!DOCTYPE html>
           </tr>
         `).join("");
       } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="5">Error loading graph.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5">Error loading lineage graph.</td></tr>';
       }
     }
 
     document.getElementById("search-form").addEventListener("submit", runSearch);
-    document.getElementById("domain-filter").addEventListener("change", () => {
-      loadEntries();
-      if (document.getElementById("search-input").value.trim()) runSearch();
-    });
-    document.getElementById("tier-filter").addEventListener("change", () => {
-      loadEntries();
-      if (document.getElementById("search-input").value.trim()) runSearch();
-    });
-    document.getElementById("graph-entity-filter").addEventListener("input", loadGraph);
+    document.getElementById("verify-form").addEventListener("submit", runVerify);
+    document.getElementById("lineage-form").addEventListener("submit", loadLineage);
+    document.getElementById("entries-domain-filter").addEventListener("change", loadEntries);
+    document.getElementById("entries-tier-filter").addEventListener("change", loadEntries);
 
     loadHealth();
     loadEntries();
-    loadGraph();
+    loadLineage();
   </script>
 </body>
 </html>

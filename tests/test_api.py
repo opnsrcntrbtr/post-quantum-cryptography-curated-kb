@@ -19,9 +19,15 @@ def test_explorer_home_renders_html() -> None:
     assert "text/html" in response.headers["content-type"]
     body = response.text
     assert "PQC Curated Knowledge Base Explorer" in body
+    assert "Grounded Search" in body
+    assert "Claim Verifier" in body
+    assert "Entries &amp; Citations" in body
+    assert "Lineage Graph" in body
     assert "/api/health" in body
     assert "/api/entries" in body
     assert "/api/search" in body
+    assert "/api/verify" in body
+    assert "/api/lineage" in body
     assert "/api/graph" in body
 
 
@@ -130,7 +136,7 @@ def test_search_hit_and_abstain() -> None:
     assert isinstance(top["as_of"], str) and len(top["as_of"]) > 0
     assert top["quote_span"] is not None
 
-    abstain_res = client.get("/api/search", params={"q": "xyzzy-nonexistent-pqc-term"})
+    abstain_res = client.get("/api/search", params={"q": "xyzzy-nonexistent-gibberish-term"})
     assert abstain_res.status_code == 200
     abstain_data = cast(dict[str, object], abstain_res.json())
     assert abstain_data["abstain"] is True
@@ -185,3 +191,30 @@ Old PQC Draft body mentioning Kyber.
     inc_data = cast(dict[str, object], included.json())
     assert inc_data["abstain"] is False
     assert len(cast(list[object], inc_data["results"])) == 1
+
+
+def test_verify_claim_endpoint() -> None:
+    supported = client.get("/api/verify", params={"claim": "FIPS 203 standardizes ML-KEM-768"})
+    assert supported.status_code == 200
+    sup_data = cast(dict[str, object], supported.json())
+    assert sup_data["verdict"] == "supported"
+    assert len(cast(list[object], sup_data["supporting_claims"])) >= 1
+
+    insufficient = client.get("/api/verify", params={"claim": "xyzzy-nonexistent-pqc-claim"})
+    assert insufficient.status_code == 200
+    ins_data = cast(dict[str, object], insufficient.json())
+    assert ins_data["verdict"] == "insufficient_evidence"
+    assert ins_data["supporting_claims"] == []
+
+
+def test_lineage_endpoint() -> None:
+    res = client.get("/api/lineage/nist-fips-203-ml-kem", params={"depth": 2})
+    assert res.status_code == 200
+    data = cast(dict[str, object], res.json())
+    assert data["entity"] == "nist-fips-203-ml-kem"
+    assert data["depth"] == 2
+    nodes = cast(list[str], data["nodes"])
+    assert "nist-fips-203-ml-kem" in nodes
+    edges = cast(list[dict[str, object]], data["edges"])
+    assert len(edges) >= 1
+
