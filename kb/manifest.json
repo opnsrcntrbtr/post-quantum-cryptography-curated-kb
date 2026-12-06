@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "as_of": "2026-12-06T08:47:47Z",
-  "root_sha256": "85cfa99dab2deca58db2dca42027b7e79f565a209e58fb75a82fe4b5b1dc6c84",
-  "file_count": 17,
+  "as_of": "2026-12-06T11:31:21Z",
+  "root_sha256": "8c43658485a67b285b7808c4d1708f171eef91d2a24a1a828f00227281c8897e",
+  "file_count": 22,
   "files": [
     {
       "path": "config/cbom_rules.yaml",
@@ -21,8 +21,8 @@
     },
     {
       "path": "kb/claims.jsonl",
-      "sha256": "122fdcfc27cbffae4a9f6ac3482f178c2b83d539ea11686d06f1c8a43e6d92dc",
-      "size_bytes": 19761
+      "sha256": "ef29eba6198b6906530e96fb4d6f51e8c5c014316ed6975aed8f3f9cf319d63a",
+      "size_bytes": 29125
     },
     {
       "path": "kb/entries/compliance/bsi-tr-02102-anssi-hybrid.md",
@@ -33,6 +33,31 @@
       "path": "kb/entries/compliance/rbi-cert-in-pqc-readiness.md",
       "sha256": "ec49ba2fe8b69fa3ab0cf8a0b4962eda618cde6fec9989071bcc9db2153c2461",
       "size_bytes": 1654
+    },
+    {
+      "path": "kb/entries/implementations/boringssl-aws-lc-pqc.md",
+      "sha256": "b7d596a3fdeb8e70910832035c31d9edd13dc9011b5b9dbef3c603693e691ba9",
+      "size_bytes": 2145
+    },
+    {
+      "path": "kb/entries/implementations/go-stdlib-crypto-mlkem.md",
+      "sha256": "10ef333d32e1de81ee4925186a3bacbe0e81acd89c81d42b1c03c90b6ff8f1a6",
+      "size_bytes": 2016
+    },
+    {
+      "path": "kb/entries/implementations/openssl-pqc-support.md",
+      "sha256": "fff69028570976f69c0463889034a6e3a0ae41a362c2d80a0247fe60f0b56050",
+      "size_bytes": 2295
+    },
+    {
+      "path": "kb/entries/implementations/oqs-liboqs-provider.md",
+      "sha256": "b6f518e8d3106bc832dc8459abfa3b13eba13d2c7f540743a847bf0003ad7144",
+      "size_bytes": 2254
+    },
+    {
+      "path": "kb/entries/migration/nist-nccoe-pqc-migration-playbook.md",
+      "sha256": "c870ccf9511cd6a4c4ed46490b7f03da71be911146bdfbd24d9d407a6b202bbe",
+      "size_bytes": 2088
     },
     {
       "path": "kb/entries/standards/ietf-lamps-x509-pqc.md",
@@ -81,8 +106,8 @@
     },
     {
       "path": "kb/graph.json",
-      "sha256": "df04d11e1a552e3fe4d764ca4be1e981d653014b7968e02be6975a7f9cbd1fd0",
-      "size_bytes": 3984
+      "sha256": "3232c99e26a74f2df5d76fcd0d7756f8a3f62d0dd0abd6d6bdde91cba5305056",
+      "size_bytes": 6392
     },
     {
       "path": "sources/registry.yaml",

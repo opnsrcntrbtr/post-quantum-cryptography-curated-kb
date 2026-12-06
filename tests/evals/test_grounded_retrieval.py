@@ -67,6 +67,31 @@ GOLDEN_QUERIES: list[tuple[str, str, str]] = [
         "bsi-tr-02102-anssi-hybrid",
         "clm-bsianssi-001",
     ),
+    (
+        "OpenSSL 3.5 native ML-KEM ML-DSA SLH-DSA EVP_PKEY_encapsulate",
+        "openssl-pqc-support",
+        "clm-openssl-001",
+    ),
+    (
+        "Open Quantum Safe liboqs oqs-provider OpenSSL 3 mlkem768 mldsa65",
+        "oqs-liboqs-provider",
+        "clm-oqs-002",
+    ),
+    (
+        "BoringSSL AWS-LC FIPS 3.0 X25519MLKEM768 v1.68.0",
+        "boringssl-aws-lc-pqc",
+        "clm-boring-002",
+    ),
+    (
+        "Go 1.24 crypto/mlkem X25519MLKEM768 CurvePreferences tlsmlkem",
+        "go-stdlib-crypto-mlkem",
+        "clm-gomlkem-002",
+    ),
+    (
+        "NIST NCCoE SP 1800-38 CBOM cryptographic discovery phased migration",
+        "nist-nccoe-pqc-migration-playbook",
+        "clm-nccoe-001",
+    ),
 ]
 
 

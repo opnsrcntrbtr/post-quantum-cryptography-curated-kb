@@ -140,6 +140,90 @@
       "relation": "references",
       "entry_id": "rbi-cert-in-pqc-readiness",
       "as_of": "2026-12-06"
+    },
+    {
+      "source": "openssl-pqc-support",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "implements",
+      "entry_id": "openssl-pqc-support",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "openssl-pqc-support",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "implements",
+      "entry_id": "openssl-pqc-support",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "openssl-pqc-support",
+      "target": "nist-fips-205-slh-dsa",
+      "relation": "implements",
+      "entry_id": "openssl-pqc-support",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "openssl-pqc-support",
+      "target": "ietf-rfc-10024-tls-mlkem",
+      "relation": "implements",
+      "entry_id": "openssl-pqc-support",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "oqs-liboqs-provider",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "implements",
+      "entry_id": "oqs-liboqs-provider",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "oqs-liboqs-provider",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "implements",
+      "entry_id": "oqs-liboqs-provider",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "boringssl-aws-lc-pqc",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "implements",
+      "entry_id": "boringssl-aws-lc-pqc",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "boringssl-aws-lc-pqc",
+      "target": "ietf-rfc-10024-tls-mlkem",
+      "relation": "implements",
+      "entry_id": "boringssl-aws-lc-pqc",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "go-stdlib-crypto-mlkem",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "implements",
+      "entry_id": "go-stdlib-crypto-mlkem",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "go-stdlib-crypto-mlkem",
+      "target": "ietf-rfc-10024-tls-mlkem",
+      "relation": "implements",
+      "entry_id": "go-stdlib-crypto-mlkem",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nist-nccoe-pqc-migration-playbook",
+      "target": "rsa-ecdh-key-exchange",
+      "relation": "migrates_from",
+      "entry_id": "nist-nccoe-pqc-migration-playbook",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nist-nccoe-pqc-migration-playbook",
+      "target": "rsa-ecdsa-signatures",
+      "relation": "migrates_from",
+      "entry_id": "nist-nccoe-pqc-migration-playbook",
+      "as_of": "2026-12-06"
     }
   ]
 }
