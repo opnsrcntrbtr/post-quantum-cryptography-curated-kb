@@ -10,11 +10,20 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "boto3>=1.35",
+    "fastapi>=0.115",
     "feedparser>=6.0",
     "httpx>=0.28",
     "pydantic>=2.10",
     "pyyaml>=6.0",
     "typer>=0.12",
+]
+
+[project.optional-dependencies]
+index = [
+    "fastembed>=0.4",
+    "huggingface-hub>=0.26",
+    "pyarrow>=18.0",
+    "sqlite-vec>=0.1.6",
 ]
 
 [dependency-groups]
@@ -48,3 +57,6 @@ pythonVersion = "3.12"
 typeCheckingMode = "strict"
 include = ["src", "tests"]
 reportMissingTypeStubs = false
+
+[tool.vercel]
+entrypoint = "src.pqc_kb.api:app"

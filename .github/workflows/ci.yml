@@ -18,7 +18,7 @@ jobs:
           enable-cache: true
 
       - name: Set up Python and dependencies
-        run: uv sync --frozen
+        run: uv sync --frozen --extra index
 
       - name: Run verification gate
         run: |

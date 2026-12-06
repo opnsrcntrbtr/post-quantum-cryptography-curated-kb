@@ -1,0 +1,171 @@
+"""Offline unit tests for quote-span grounding, contradiction, and staleness checks."""
+
+from datetime import date
+from pathlib import Path
+
+from pqc_kb.schemas import AtomicClaim, EntryFrontmatter, EntryStatus, SourceRef
+from pqc_kb.verify.grounding import (
+    detect_claim_contradictions,
+    detect_stale_entries,
+    normalize_whitespace,
+    verify_claims_against_snapshots,
+    verify_quote_span,
+)
+
+
+def _make_claim(
+    claim_id: str = "clm-1",
+    entry_id: str = "entry-1",
+    subject_entity: str = "ML-KEM",
+    predicate: str = "standardized_in",
+    claim_text: str = "ML-KEM is standardized in FIPS 203.",
+    quote_span: str = "ML-KEM is standardized in FIPS 203.",
+    r2_key: str | None = "sha256/ab/abc.txt",
+    status: EntryStatus = "active",
+) -> AtomicClaim:
+    return AtomicClaim(
+        claim_id=claim_id,
+        entry_id=entry_id,
+        subject_entity=subject_entity,
+        predicate=predicate,
+        claim_text=claim_text,
+        quote_span=quote_span,
+        quote_verified=False,
+        source_url="https://example.com/spec",
+        source_sha256="abc",
+        r2_key=r2_key,
+        credibility_tier="T1",
+        status=status,
+        as_of="2026-12-06",
+    )
+
+
+def _make_entry(
+    entry_id: str = "entry-1",
+    last_verified_at: str = "2026-12-06",
+    status: EntryStatus = "active",
+) -> EntryFrontmatter:
+    return EntryFrontmatter(
+        id=entry_id,
+        title="Test Entry",
+        domain="standards",
+        status=status,
+        credibility_tier="T1",
+        credibility_score=90,
+        as_of="2026-12-06",
+        published_at="2026-01-01",
+        last_verified_at=last_verified_at,
+        sources=[SourceRef(url="https://example.com/spec")],
+    )
+
+
+def test_normalize_whitespace() -> None:
+    assert normalize_whitespace("  hello   world\n\tfoo  ") == "hello world foo"
+    assert normalize_whitespace("   \n\t  ") == ""
+
+
+def test_verify_quote_span_matches_and_fails_closed() -> None:
+    snapshot = "NIST FIPS 203\n\tspecifies   ML-KEM\nfor key encapsulation."
+    assert verify_quote_span("FIPS 203 specifies ML-KEM", snapshot) is True
+    assert verify_quote_span("FIPS 204 specifies ML-DSA", snapshot) is False
+    assert verify_quote_span("", snapshot) is False
+    assert verify_quote_span("   \n\t ", snapshot) is False
+    assert verify_quote_span("ML-KEM", "") is False
+    assert verify_quote_span("ML-KEM", "   \n ") is False
+
+
+def test_verify_claims_against_snapshots(tmp_path: Path) -> None:
+    snap_path = tmp_path / "sha256" / "ab" / "abc.txt"
+    snap_path.parent.mkdir(parents=True, exist_ok=True)
+    _ = snap_path.write_text(
+        "Section 1: ML-KEM is standardized\nin FIPS 203.",
+        encoding="utf-8",
+    )
+
+    claims = [
+        _make_claim(claim_id="c-ok", quote_span="ML-KEM is standardized in FIPS 203."),
+        _make_claim(claim_id="c-miss-quote", quote_span="Not in snapshot"),
+        _make_claim(claim_id="c-no-key", r2_key=None),
+        _make_claim(claim_id="c-no-file", r2_key="sha256/zz/missing.txt"),
+        _make_claim(claim_id="c-traversal", r2_key="../outside.txt"),
+    ]
+
+    results = verify_claims_against_snapshots(claims, tmp_path)
+    by_id = {r.claim_id: r for r in results}
+
+    assert by_id["c-ok"].verified is True
+    assert by_id["c-miss-quote"].verified is False
+    assert by_id["c-no-key"].verified is False
+    assert by_id["c-no-key"].reason == "missing r2_key"
+    assert by_id["c-no-file"].verified is False
+    assert by_id["c-traversal"].verified is False
+    assert by_id["c-traversal"].reason == "invalid r2_key path"
+
+
+def test_detect_claim_contradictions() -> None:
+    claims = [
+        _make_claim(
+            claim_id="c1",
+            entry_id="e1",
+            subject_entity="ML-KEM-768",
+            predicate="ciphertext_bytes",
+            claim_text="1088 bytes",
+        ),
+        _make_claim(
+            claim_id="c2",
+            entry_id="e2",
+            subject_entity="ML-KEM-768",
+            predicate="ciphertext_bytes",
+            claim_text="1184 bytes",
+        ),
+        _make_claim(
+            claim_id="c3",
+            entry_id="e3",
+            subject_entity="ML-DSA",
+            predicate="standard",
+            claim_text="FIPS   204",
+        ),
+        _make_claim(
+            claim_id="c4",
+            entry_id="e4",
+            subject_entity="ML-DSA",
+            predicate="standard",
+            claim_text="FIPS 204",
+        ),
+        _make_claim(
+            claim_id="c5",
+            entry_id="e5",
+            subject_entity="ML-KEM-768",
+            predicate="ciphertext_bytes",
+            claim_text="9999 bytes",
+            status="retracted",
+        ),
+    ]
+
+    warnings = detect_claim_contradictions(claims)
+    assert len(warnings) == 1
+    assert warnings[0].subject_entity == "ML-KEM-768"
+    assert warnings[0].predicate == "ciphertext_bytes"
+    assert warnings[0].claim_ids == ["c1", "c2"]
+    assert warnings[0].entry_ids == ["e1", "e2"]
+
+
+def test_detect_stale_entries() -> None:
+    as_of = date(2026, 12, 6)
+    entries = [
+        _make_entry(entry_id="fresh", last_verified_at="2026-10-01", status="active"),
+        _make_entry(entry_id="boundary", last_verified_at="2026-09-07", status="active"),
+        _make_entry(entry_id="stale-active", last_verified_at="2026-09-06", status="active"),
+        _make_entry(
+            entry_id="stale-draft",
+            last_verified_at="2026-01-01T12:00:00Z",
+            status="draft",
+        ),
+        _make_entry(entry_id="old-superseded", last_verified_at="2025-01-01", status="superseded"),
+        _make_entry(entry_id="old-retracted", last_verified_at="2025-01-01", status="retracted"),
+    ]
+
+    warnings = detect_stale_entries(entries, as_of_date=as_of, max_age_days=90)
+    assert [w.entry_id for w in warnings] == ["stale-active", "stale-draft"]
+    assert warnings[0].age_days == 91
+    assert warnings[1].status == "draft"

@@ -1,0 +1,187 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import cast
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from pqc_kb.api import app
+
+client: httpx.Client = cast(httpx.Client, TestClient(app))
+
+
+def test_explorer_home_renders_html() -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    body = response.text
+    assert "PQC Curated Knowledge Base Explorer" in body
+    assert "/api/health" in body
+    assert "/api/entries" in body
+    assert "/api/search" in body
+    assert "/api/graph" in body
+
+
+def test_health_endpoint() -> None:
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    data = cast(dict[str, object], response.json())
+    assert data["status"] == "ok"
+    assert data["valid"] is True
+    assert isinstance(data["entries"], int) and data["entries"] >= 5
+    assert isinstance(data["claims"], int) and data["claims"] >= 10
+    assert isinstance(data["edges"], int) and data["edges"] >= 1
+    assert isinstance(data["sources"], int) and data["sources"] >= 15
+
+
+def test_list_entries_and_filters() -> None:
+    response = client.get("/api/entries")
+    assert response.status_code == 200
+    entries = cast(list[dict[str, object]], response.json())
+    assert len(entries) >= 5
+    first = entries[0]
+    assert "frontmatter" in first
+    assert "body_excerpt" in first
+
+    filtered = client.get("/api/entries", params={"domain": "standards", "tier": "T1"})
+    assert filtered.status_code == 200
+    std_entries = cast(list[dict[str, object]], filtered.json())
+    assert len(std_entries) >= 1
+    for item in std_entries:
+        fm = cast(dict[str, object], item["frontmatter"])
+        assert fm["domain"] == "standards"
+        assert fm["credibility_tier"] == "T1"
+
+    empty_status = client.get("/api/entries", params={"status": "retracted"})
+    assert empty_status.status_code == 200
+    assert empty_status.json() == []
+
+
+def test_get_entry_detail_and_404() -> None:
+    response = client.get("/api/entries/nist-fips-203-ml-kem")
+    assert response.status_code == 200
+    data = cast(dict[str, object], response.json())
+    fm = cast(dict[str, object], data["frontmatter"])
+    assert fm["id"] == "nist-fips-203-ml-kem"
+    assert isinstance(data["body"], str) and "ML-KEM-768" in data["body"]
+    claims = cast(list[dict[str, object]], data["claims"])
+    assert len(claims) >= 1
+    assert all(c["entry_id"] == "nist-fips-203-ml-kem" for c in claims)
+    edges = cast(list[dict[str, object]], data["edges"])
+    assert len(edges) >= 1
+
+    not_found = client.get("/api/entries/does-not-exist-entry")
+    assert not_found.status_code == 404
+
+
+def test_list_claims_filters() -> None:
+    all_res = client.get("/api/claims")
+    assert all_res.status_code == 200
+    all_claims = cast(list[dict[str, object]], all_res.json())
+    assert len(all_claims) >= 10
+
+    by_entry = client.get("/api/claims", params={"entry_id": "nist-fips-203-ml-kem", "tier": "T1"})
+    assert by_entry.status_code == 200
+    entry_claims = cast(list[dict[str, object]], by_entry.json())
+    assert len(entry_claims) >= 1
+    assert all(
+        c["entry_id"] == "nist-fips-203-ml-kem" and c["credibility_tier"] == "T1"
+        for c in entry_claims
+    )
+
+    verified = client.get("/api/claims", params={"verified_only": True})
+    assert verified.status_code == 200
+    verified_claims = cast(list[dict[str, object]], verified.json())
+    assert all(c["quote_verified"] is True for c in verified_claims)
+
+
+def test_graph_endpoint_and_entity_filter() -> None:
+    res = client.get("/api/graph")
+    assert res.status_code == 200
+    data = cast(dict[str, object], res.json())
+    assert "as_of" in data
+    edges = cast(list[dict[str, object]], data["edges"])
+    assert len(edges) >= 1
+
+    filtered = client.get("/api/graph", params={"entity": "nist-fips-203-ml-kem"})
+    assert filtered.status_code == 200
+    f_data = cast(dict[str, object], filtered.json())
+    f_edges = cast(list[dict[str, object]], f_data["edges"])
+    assert len(f_edges) >= 1
+    for edge in f_edges:
+        src = str(edge["source"]).lower()
+        tgt = str(edge["target"]).lower()
+        assert "nist-fips-203-ml-kem" in src or "nist-fips-203-ml-kem" in tgt
+
+
+def test_search_hit_and_abstain() -> None:
+    hit = client.get("/api/search", params={"q": "ML-KEM-768", "limit": 5})
+    assert hit.status_code == 200
+    data = cast(dict[str, object], hit.json())
+    assert data["abstain"] is False
+    results = cast(list[dict[str, object]], data["results"])
+    assert 1 <= len(results) <= 5
+    top = results[0]
+    assert top["credibility_tier"] in ("T1", "T2", "T3", "T4")
+    assert isinstance(top["source_url"], str) and top["source_url"].startswith("https://")
+    assert isinstance(top["as_of"], str) and len(top["as_of"]) > 0
+    assert top["quote_span"] is not None
+
+    abstain_res = client.get("/api/search", params={"q": "xyzzy-nonexistent-pqc-term"})
+    assert abstain_res.status_code == 200
+    abstain_data = cast(dict[str, object], abstain_res.json())
+    assert abstain_data["abstain"] is True
+    assert abstain_data["results"] == []
+
+
+def test_search_respects_superseded_and_root_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entries_dir = tmp_path / "kb" / "entries" / "standards"
+    entries_dir.mkdir(parents=True)
+    (entries_dir / "old-draft.md").write_text(
+        """---
+id: old-draft
+title: "Old PQC Draft"
+domain: standards
+status: superseded
+credibility_tier: T2
+credibility_score: 60
+as_of: "2026-01-01"
+published_at: "2025-01-01"
+last_verified_at: "2026-01-01"
+supersedes: []
+superseded_by: "new-std"
+tags:
+  - kyber
+sources:
+  - url: "https://example.org/old"
+    sha256: null
+    snapshot_status: "pending"
+    r2_key: null
+    fetched_at: null
+    doc_type: "html"
+---
+
+Old PQC Draft body mentioning Kyber.
+""",
+        encoding="utf-8",
+    )
+    (tmp_path / "kb" / "claims.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "kb" / "graph.json").write_text(
+        json.dumps({"as_of": "2026-01-01", "edges": []}), encoding="utf-8"
+    )
+    monkeypatch.setenv("PQC_KB_ROOT", str(tmp_path))
+
+    excluded = client.get("/api/search", params={"q": "Kyber"})
+    assert excluded.status_code == 200
+    assert cast(dict[str, object], excluded.json())["abstain"] is True
+
+    included = client.get("/api/search", params={"q": "Kyber", "include_superseded": True})
+    assert included.status_code == 200
+    inc_data = cast(dict[str, object], included.json())
+    assert inc_data["abstain"] is False
+    assert len(cast(list[object], inc_data["results"])) == 1

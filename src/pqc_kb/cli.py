@@ -6,8 +6,12 @@ from typing import Annotated, cast
 import typer
 from pydantic import ValidationError
 
+from pqc_kb.index.build import build_index
+from pqc_kb.index.hf_sync import sync_to_huggingface
 from pqc_kb.loader import load_ralph_state, load_source_registry, validate_repo
 from pqc_kb.locking import LockAcquisitionError
+from pqc_kb.ralph.audit import run_audit
+from pqc_kb.ralph.curate import run_curate
 from pqc_kb.schemas import EntryDomain, OnDemandRunConfig, RunMode
 from pqc_kb.watch.runner import run_watch
 
@@ -16,6 +20,12 @@ app = typer.Typer(
     help="Post-Quantum Cryptography Curated Knowledge Base CLI.",
     no_args_is_help=True,
 )
+index_app = typer.Typer(
+    name="index",
+    help="Build and sync SQLite, Parquet, and Hugging Face Datasets indexes.",
+    no_args_is_help=True,
+)
+app.add_typer(index_app, name="index")
 
 
 @app.command()
@@ -177,6 +187,98 @@ def run(
             json_out.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
         return
 
+    if config.mode == "curate":
+        try:
+            curate_report = run_curate(root, config)
+        except LockAcquisitionError as exc:
+            typer.echo(f"Lock error: {exc}", err=True)
+            raise typer.Exit(code=3) from exc
+
+        typer.echo(
+            f"Curate complete: processed={curate_report.processed}, "
+            f"qualified={len(curate_report.qualified)}, "
+            f"rejected={len(curate_report.rejected)}, "
+            f"skipped={curate_report.skipped}, "
+            f"branch_mode={curate_report.branch_mode}, "
+            f"errors={len(curate_report.errors)}"
+        )
+        for err in curate_report.errors:
+            typer.echo(f"WARNING: {err}", err=True)
+        if json_out is not None:
+            json_out.parent.mkdir(parents=True, exist_ok=True)
+            json_out.write_text(curate_report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        return
+
+    try:
+        audit_report = run_audit(root, config)
+    except LockAcquisitionError as exc:
+        typer.echo(f"Lock error: {exc}", err=True)
+        raise typer.Exit(code=3) from exc
+
     typer.echo(
-        "  status: stubbed (Phase 3 curation and audit execution hooks not yet wired)"
+        f"Audit complete: entries_checked={audit_report.entries_checked}, "
+        f"stale={len(audit_report.stale_entries)}, "
+        f"contradictions={len(audit_report.contradictions)}, "
+        f"unverified_claims={len(audit_report.unverified_claim_ids)}"
+    )
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(audit_report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+
+@index_app.command("build")
+def index_build(
+    root: Annotated[
+        Path,
+        typer.Option("--root", help="Repository root directory."),
+    ] = Path("."),
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output directory for SQLite and Parquet artifacts."),
+    ] = Path("dist/index"),
+    no_embeddings: Annotated[
+        bool,
+        typer.Option("--no-embeddings", help="Skip vector embeddings (FTS5 + Parquet only)."),
+    ] = False,
+) -> None:
+    """Build SQLite (FTS5 + sqlite-vec) and Parquet indexes from the curated KB."""
+    report = build_index(root, out, enable_embeddings=not no_embeddings)
+    typer.echo(
+        f"Index built: sqlite={report.sqlite_path}, parquet={report.parquet_dir}, "
+        f"entries={report.entries_indexed}, claims={report.claims_indexed}, "
+        f"edges={report.edges_indexed}, vec_enabled={report.vec_enabled}, "
+        f"dim={report.embedding_dim}"
+    )
+
+
+@index_app.command("sync-hf")
+def index_sync_hf(
+    parquet_dir: Annotated[
+        Path,
+        typer.Option("--parquet-dir", help="Directory containing Parquet export files."),
+    ] = Path("dist/index/parquet"),
+    kb_dir: Annotated[
+        Path,
+        typer.Option("--kb-dir", help="Path to curated kb/ directory."),
+    ] = Path("kb"),
+    repo: Annotated[
+        str | None,
+        typer.Option("--repo", help="Hugging Face dataset repo ID (or set HF_DATASET_REPO)."),
+    ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run/--no-dry-run", help="Preview files without uploading."),
+    ] = False,
+) -> None:
+    """Sync Parquet exports and KB artifacts to a Hugging Face Dataset repository."""
+    try:
+        result = sync_to_huggingface(parquet_dir, kb_dir, repo_id=repo, dry_run=dry_run)
+    except ValueError as exc:
+        typer.echo(f"Sync error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    typer.echo(
+        f"HF sync {'preview' if result.dry_run else 'complete'}: "
+        f"repo={result.repo_id}, files={len(result.files_uploaded)}, "
+        f"commit_url={result.commit_url or 'none'}"
     )
