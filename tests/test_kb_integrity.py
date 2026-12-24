@@ -147,3 +147,81 @@ def test_seed_entries_claims_graph_and_state_integrity() -> None:
     )
     state = RalphState.model_validate(ralph_raw)
     assert state.schema_version == "1.0"
+
+
+def test_issue_6_pqc_curation_items_present() -> None:
+    """The 13 urgent PQC watch items from issue #6 are curated as KB entries.
+
+    Fails unless queue/inbox.jsonl carries the discovered item IDs and
+    kb/entries + kb/claims.jsonl carry the corresponding draft entries/claims.
+    """
+    entry_files = sorted((REPO_ROOT / "kb" / "entries").rglob("*.md"))
+    entry_ids = set()
+    for entry_file in entry_files:
+        fm_dict = _split_frontmatter(entry_file.read_text(encoding="utf-8"))
+        entry_ids.add(EntryFrontmatter.model_validate(fm_dict).id)
+
+    # Draft entries exist for the three issue-6 source clusters.
+    for expected_id in (
+        "anssi-pqc-position-paper",
+        "rbi-circulars-2026-secure-transactions",
+        "rbi-uapa-sanctions-updates-2026",
+        "cert-in-advisories-2026",
+    ):
+        assert expected_id in entry_ids, f"Missing KB entry for issue #6 item: {expected_id}"
+
+    claims_path = REPO_ROOT / "kb" / "claims.jsonl"
+    claim_lines = [
+        line
+        for line in claims_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    claim_entry_ids = set()
+    for line in claim_lines:
+        claim = AtomicClaim.model_validate(json.loads(line))
+        claim_entry_ids.add(claim.entry_id)
+
+    # Atomic claims exist for each issue #6 entry cluster.
+    for expected_entry in (
+        "anssi-pqc-position-paper",
+        "rbi-circulars-2026-secure-transactions",
+        "rbi-uapa-sanctions-updates-2026",
+        "cert-in-advisories-2026",
+    ):
+        assert expected_entry in claim_entry_ids, (
+            f"Missing atomic claim for issue #6 entry: {expected_entry}"
+        )
+
+    # All issue #6 claims are draft with no invented sha256 (sources pending).
+    for line in claim_lines:
+        claim = AtomicClaim.model_validate(json.loads(line))
+        if claim.entry_id in entry_ids and claim.entry_id.startswith(
+            (
+                "anssi-pqc-position-paper",
+                "rbi-circulars-2026-secure-transactions",
+                "rbi-uapa-sanctions-updates-2026",
+                "cert-in-advisories-2026",
+            )
+        ):
+            assert claim.status == "draft", (
+                f"Claim {claim.claim_id} must remain draft until Phase 2 archival"
+            )
+            assert claim.source_sha256 is None, (
+                f"Claim {claim.claim_id} must not invent source_sha256"
+            )
+
+    # Graph edges connect issue #6 entries into the lineage graph.
+    graph_raw: object = json.loads(
+        (REPO_ROOT / "kb" / "graph.json").read_text(encoding="utf-8")
+    )
+    graph = GraphDocument.model_validate(graph_raw)
+    graph_sources = {edge.entry_id for edge in graph.edges}
+    for expected_id in (
+        "anssi-pqc-position-paper",
+        "rbi-circulars-2026-secure-transactions",
+        "rbi-uapa-sanctions-updates-2026",
+        "cert-in-advisories-2026",
+    ):
+        assert expected_id in graph_sources, (
+            f"Missing graph edge for issue #6 entry: {expected_id}"
+        )

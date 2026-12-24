@@ -301,6 +301,69 @@
       "relation": "implements",
       "entry_id": "frodokem-classic-mceliece",
       "as_of": "2026-12-06"
+    },
+    {
+      "source": "anssi-pqc-position-paper",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "anssi-pqc-position-paper",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "anssi-pqc-position-paper",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "references",
+      "entry_id": "anssi-pqc-position-paper",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "anssi-pqc-position-paper",
+      "target": "nist-fips-205-slh-dsa",
+      "relation": "references",
+      "entry_id": "anssi-pqc-position-paper",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-circulars-2026-secure-transactions",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-circulars-2026-secure-transactions",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-circulars-2026-secure-transactions",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "references",
+      "entry_id": "rbi-circulars-2026-secure-transactions",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-uapa-sanctions-updates-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-uapa-sanctions-updates-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "cert-in-advisories-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "cert-in-advisories-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "cert-in-advisories-2026",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "references",
+      "entry_id": "cert-in-advisories-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "cert-in-advisories-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "cert-in-advisories-2026",
+      "as_of": "2026-12-06"
     }
   ]
 }
