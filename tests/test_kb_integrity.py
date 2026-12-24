@@ -156,7 +156,7 @@ def test_issue_6_pqc_curation_items_present() -> None:
     kb/entries + kb/claims.jsonl carry the corresponding draft entries/claims.
     """
     entry_files = sorted((REPO_ROOT / "kb" / "entries").rglob("*.md"))
-    entry_ids = set()
+    entry_ids: set[str] = set()
     for entry_file in entry_files:
         fm_dict = _split_frontmatter(entry_file.read_text(encoding="utf-8"))
         entry_ids.add(EntryFrontmatter.model_validate(fm_dict).id)
@@ -176,7 +176,7 @@ def test_issue_6_pqc_curation_items_present() -> None:
         for line in claims_path.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
-    claim_entry_ids = set()
+    claim_entry_ids: set[str] = set()
     for line in claim_lines:
         claim = AtomicClaim.model_validate(json.loads(line))
         claim_entry_ids.add(claim.entry_id)
