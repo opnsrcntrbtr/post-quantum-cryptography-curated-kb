@@ -9,12 +9,17 @@ description = "Post-Quantum Cryptography Curated Knowledge Base"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "beautifulsoup4>=4.15.0",
     "boto3>=1.35",
     "fastapi>=0.115",
     "feedparser>=6.0",
     "httpx>=0.28",
+    "mcp>=2.3.0",
+    "pyarrow>=26.0.1",
     "pydantic>=2.10",
+    "pypdf>=7.2.0",
     "pyyaml>=6.0",
+    "tenacity>=9.2.1",
     "typer>=0.12",
 ]
 

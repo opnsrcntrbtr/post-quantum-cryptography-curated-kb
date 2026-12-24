@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -143,7 +143,7 @@ name = "cffi"
 version = "2.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pycparser", marker = "implementation_name != 'PyPy'" },
+    { name = "pycparser", marker = "(python_full_version < '3.14' and implementation_name != 'PyPy') or (implementation_name != 'PyPy' and platform_python_implementation != 'PyPy')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz", hash = "sha256:dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be", size = 530807, upload-time = "2026-08-03T21:21:18.939Z" }
 wheels = [
@@ -1148,12 +1148,17 @@ name = "pqc-kb"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "beautifulsoup4" },
     { name = "boto3" },
     { name = "fastapi" },
     { name = "feedparser" },
     { name = "httpx" },
+    { name = "mcp" },
+    { name = "pyarrow" },
     { name = "pydantic" },
+    { name = "pypdf" },
     { name = "pyyaml" },
+    { name = "tenacity" },
     { name = "typer" },
 ]
 
@@ -1186,6 +1191,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "beautifulsoup4", specifier = ">=4.15.0" },
     { name = "beautifulsoup4", marker = "extra == 'curate'", specifier = ">=4.12" },
     { name = "boto3", specifier = ">=1.35" },
     { name = "fastapi", specifier = ">=0.115" },
@@ -1193,13 +1199,17 @@ requires-dist = [
     { name = "feedparser", specifier = ">=6.0" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "huggingface-hub", marker = "extra == 'index'", specifier = ">=0.26" },
+    { name = "mcp", specifier = ">=2.3.0" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.2" },
+    { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "pyarrow", marker = "extra == 'index'", specifier = ">=18.0" },
     { name = "pydantic", specifier = ">=2.10" },
+    { name = "pypdf", specifier = ">=7.2.0" },
     { name = "pypdf", marker = "extra == 'curate'", specifier = ">=5.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "rapidfuzz", marker = "extra == 'curate'", specifier = ">=3.10" },
     { name = "sqlite-vec", marker = "extra == 'index'", specifier = ">=0.1.6" },
+    { name = "tenacity", specifier = ">=9.2.1" },
     { name = "tenacity", marker = "extra == 'curate'", specifier = ">=9.0" },
     { name = "typer", specifier = ">=0.12" },
 ]
