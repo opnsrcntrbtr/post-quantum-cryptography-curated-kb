@@ -469,6 +469,146 @@
       "relation": "references",
       "entry_id": "cert-in-advisories",
       "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-payment-systems-miscellaneous-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-payment-systems-miscellaneous-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-payment-systems-miscellaneous-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-payment-systems-miscellaneous-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-digital-payments-customer-protection-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-digital-payments-customer-protection-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-digital-payments-customer-protection-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-digital-payments-customer-protection-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-payment-systems-operational-governance-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-payment-systems-operational-governance-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-payment-systems-operational-governance-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-payment-systems-operational-governance-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-asset-reconstruction-companies-amendment-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-asset-reconstruction-companies-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-asset-reconstruction-companies-amendment-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-asset-reconstruction-companies-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-credit-information-companies-amendment-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-credit-information-companies-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-credit-information-companies-amendment-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-credit-information-companies-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-nbfc-governance-amendment-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-nbfc-governance-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-nbfc-governance-amendment-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-nbfc-governance-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-regional-rural-banks-governance-amendment-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-regional-rural-banks-governance-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-regional-rural-banks-governance-amendment-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-regional-rural-banks-governance-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-rural-cooperative-banks-governance-amendment-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-rural-cooperative-banks-governance-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-rural-cooperative-banks-governance-amendment-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-rural-cooperative-banks-governance-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-urban-cooperative-banks-governance-amendment-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-urban-cooperative-banks-governance-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-urban-cooperative-banks-governance-amendment-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-urban-cooperative-banks-governance-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-all-india-financial-institutions-amendment-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-all-india-financial-institutions-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-all-india-financial-institutions-amendment-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-all-india-financial-institutions-amendment-2026",
+      "as_of": "2026-12-06"
     }
   ]
 }
