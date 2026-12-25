@@ -301,6 +301,97 @@
       "relation": "implements",
       "entry_id": "frodokem-classic-mceliece",
       "as_of": "2026-12-06"
+    },
+    {
+      "source": "anssi-pqc-position-paper",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "anssi-pqc-position-paper",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "anssi-pqc-position-paper",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "references",
+      "entry_id": "anssi-pqc-position-paper",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "anssi-pqc-position-paper",
+      "target": "nist-fips-205-slh-dsa",
+      "relation": "references",
+      "entry_id": "anssi-pqc-position-paper",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "anssi-pqc-position-paper",
+      "target": "nsa-cnsa-2-0",
+      "relation": "references",
+      "entry_id": "anssi-pqc-position-paper",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "anssi-pqc-position-paper",
+      "target": "bsi-tr-02102-anssi-hybrid",
+      "relation": "references",
+      "entry_id": "anssi-pqc-position-paper",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-circulars-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-circulars-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-circulars-2026",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "references",
+      "entry_id": "rbi-circulars-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-circulars-2026",
+      "target": "nist-fips-205-slh-dsa",
+      "relation": "references",
+      "entry_id": "rbi-circulars-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-circulars-2026",
+      "target": "rbi-cert-in-pqc-readiness",
+      "relation": "references",
+      "entry_id": "rbi-circulars-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "cert-in-advisories",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "cert-in-advisories",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "cert-in-advisories",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "references",
+      "entry_id": "cert-in-advisories",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "cert-in-advisories",
+      "target": "nist-fips-205-slh-dsa",
+      "relation": "references",
+      "entry_id": "cert-in-advisories",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "cert-in-advisories",
+      "target": "rbi-circulars-2026",
+      "relation": "references",
+      "entry_id": "cert-in-advisories",
+      "as_of": "2026-12-06"
     }
   ]
 }
