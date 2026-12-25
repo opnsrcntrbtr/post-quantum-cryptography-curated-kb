@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "as_of": "2026-12-06T11:50:57Z",
-  "root_sha256": "c68de226490f2ff2e23c082d7442d3f32f0f0c5a3fc5be4bda2dadfde0fcf35b",
-  "file_count": 27,
+  "as_of": "2026-12-25T17:17:09Z",
+  "root_sha256": "39047df69e7dc423b624bd55d2ba7705bdc49f9e1fa18c7168cf530c2c834cca",
+  "file_count": 49,
   "files": [
     {
       "path": "config/cbom_rules.yaml",
@@ -21,8 +21,8 @@
     },
     {
       "path": "kb/claims.jsonl",
-      "sha256": "00454fc6db366985afdb074e724d3027be0dc010fcaa1417ba31cefc9e98f533",
-      "size_bytes": 38339
+      "sha256": "3f5b81f7a29ac8da75fb5d0c403db6ed097a3828283ac258676c79d180502f61",
+      "size_bytes": 55856
     },
     {
       "path": "kb/entries/algorithms/frodokem-classic-mceliece.md",
@@ -45,9 +45,114 @@
       "size_bytes": 1926
     },
     {
+      "path": "kb/entries/compliance/cert-in-advisories.md",
+      "sha256": "f4d1add8d94c82d4adf21a072df4a38dadc5f196e8b0d7087a8db8329ad5e5ac",
+      "size_bytes": 1636
+    },
+    {
+      "path": "kb/entries/compliance/rbi-all-india-financial-institutions-amendment-2026.md",
+      "sha256": "fa91d8fb29f9b995892f3455693114c28573012a1462907327085d70e9c89b72",
+      "size_bytes": 1532
+    },
+    {
+      "path": "kb/entries/compliance/rbi-asset-reconstruction-companies-amendment-2026.md",
+      "sha256": "8651d25dc5ad7adc092a16ad84ec272cd0c1daa16c50cb170c66db2d4c829dbe",
+      "size_bytes": 1604
+    },
+    {
       "path": "kb/entries/compliance/rbi-cert-in-pqc-readiness.md",
       "sha256": "ec49ba2fe8b69fa3ab0cf8a0b4962eda618cde6fec9989071bcc9db2153c2461",
       "size_bytes": 1654
+    },
+    {
+      "path": "kb/entries/compliance/rbi-commercial-bank-branch-authorisation-2026.md",
+      "sha256": "15945ee930e59b9c3f9ce9a49435892fc02a9e5032dad40440ffc028f704e437",
+      "size_bytes": 1414
+    },
+    {
+      "path": "kb/entries/compliance/rbi-credit-information-companies-amendment-2026.md",
+      "sha256": "b289a84cf28b72e521b00356b1fe4947b902c15057d061d0178ba0bad0a7a80e",
+      "size_bytes": 1518
+    },
+    {
+      "path": "kb/entries/compliance/rbi-digital-payments-customer-protection-2026.md",
+      "sha256": "db3a6ca1fbbf790b642368733e75423e5b3bc0d18faf167256cd32cd61641afb",
+      "size_bytes": 1489
+    },
+    {
+      "path": "kb/entries/compliance/rbi-local-area-bank-branch-authorisation-2026.md",
+      "sha256": "1913ffb93d3ba095a4fd7e6b9b38218a38816e37b5817fecfe75a07907f26562",
+      "size_bytes": 1414
+    },
+    {
+      "path": "kb/entries/compliance/rbi-nbfc-governance-amendment-2026.md",
+      "sha256": "c5ccf7b9c672f64f19ce3162552a02b3a9dafc29d081e11830afe8e04529d76c",
+      "size_bytes": 1475
+    },
+    {
+      "path": "kb/entries/compliance/rbi-payment-systems-miscellaneous-2026.md",
+      "sha256": "0f7df83a148f83ec12ad2473006aefcdb50d317c76098d52d6993bf1172d235e",
+      "size_bytes": 1420
+    },
+    {
+      "path": "kb/entries/compliance/rbi-payment-systems-operational-governance-2026.md",
+      "sha256": "7f3dbba98a98c8fc437d8e6b7154df18a70b9f36e9a7e18048f39d766da3ea14",
+      "size_bytes": 1481
+    },
+    {
+      "path": "kb/entries/compliance/rbi-payments-bank-branch-authorisation-2026.md",
+      "sha256": "3dff3e473da74e15dd0816cdb8904cf2163e616b7dbfc749eedf98f007d5605d",
+      "size_bytes": 1402
+    },
+    {
+      "path": "kb/entries/compliance/rbi-regional-rural-bank-branch-authorisation-2026.md",
+      "sha256": "69b575d5572879685d2214f7a93fec7ba747b5f67d6acefc86354f22a38cac32",
+      "size_bytes": 1438
+    },
+    {
+      "path": "kb/entries/compliance/rbi-regional-rural-banks-governance-amendment-2026.md",
+      "sha256": "61c8799427946046928da02b9cdb72499ff2b5bb04c8d8676ede38f078c589e6",
+      "size_bytes": 1502
+    },
+    {
+      "path": "kb/entries/compliance/rbi-rural-coop-bank-branch-authorisation-2026.md",
+      "sha256": "63545b72a8eae21320848baaff5e6b614e80596703b5375dcde969e87ec25e6b",
+      "size_bytes": 1453
+    },
+    {
+      "path": "kb/entries/compliance/rbi-rural-coop-bank-concentration-risk-repeal-2026.md",
+      "sha256": "5429f271fa732fac1ac656409ec92250f02aeba5526f47b7cde1a9b0d4596c08",
+      "size_bytes": 1488
+    },
+    {
+      "path": "kb/entries/compliance/rbi-rural-coop-bank-credit-facilities-amendment-2026.md",
+      "sha256": "bab17b06dc915e4280113ce79698eb6cb90a9a2dbb51e2e7e428d85fd4d6d7e8",
+      "size_bytes": 1461
+    },
+    {
+      "path": "kb/entries/compliance/rbi-rural-cooperative-banks-governance-amendment-2026.md",
+      "sha256": "dd85c94529c5fa21424637d863d79df40e0b8af86fed6312afae4ae0de2d77b9",
+      "size_bytes": 1559
+    },
+    {
+      "path": "kb/entries/compliance/rbi-small-finance-bank-branch-authorisation-2026.md",
+      "sha256": "f38718ac7ee239cf4f8dfe149c73767783deff3731c8ad36a8a8beca8722775e",
+      "size_bytes": 1432
+    },
+    {
+      "path": "kb/entries/compliance/rbi-swap-facility-fcnr-b-deposits.md",
+      "sha256": "a9a1d1aaa0ddd7f82aa6ace631e97afcb36bbbfdb6c02a8cecee26b006de0aed",
+      "size_bytes": 1317
+    },
+    {
+      "path": "kb/entries/compliance/rbi-urban-coop-bank-branch-authorisation-2026.md",
+      "sha256": "0e454d209df6fd80c78589670fdf34cb65933a2801e433b6985aba3b168dcdb4",
+      "size_bytes": 1453
+    },
+    {
+      "path": "kb/entries/compliance/rbi-urban-cooperative-banks-governance-amendment-2026.md",
+      "sha256": "8929d90d5e283bfd0da5c5105e451034a4933d9831625fe6d9656f9875ab0721",
+      "size_bytes": 1559
     },
     {
       "path": "kb/entries/implementations/boringssl-aws-lc-pqc.md",
@@ -68,6 +173,11 @@
       "path": "kb/entries/implementations/oqs-liboqs-provider.md",
       "sha256": "b6f518e8d3106bc832dc8459abfa3b13eba13d2c7f540743a847bf0003ad7144",
       "size_bytes": 2254
+    },
+    {
+      "path": "kb/entries/migration/anssi-pqc-position-papers.md",
+      "sha256": "f33280fcd7e19c66408f6e5e90c637371cf8bf991521de8db112d3e886adba73",
+      "size_bytes": 1919
     },
     {
       "path": "kb/entries/migration/nist-nccoe-pqc-migration-playbook.md",
@@ -131,8 +241,8 @@
     },
     {
       "path": "kb/graph.json",
-      "sha256": "c1cafcb93f810d398cb06c5fb0c0b8c9a068c598b310b412f8124eebbc6c8078",
-      "size_bytes": 8658
+      "sha256": "ceed061d9454f7a2aa614723aeac9852062affdbd5fa4ede7266e924c5653a1d",
+      "size_bytes": 19337
     },
     {
       "path": "sources/registry.yaml",
