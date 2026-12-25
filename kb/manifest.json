@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "as_of": "2026-12-06T11:50:57Z",
-  "root_sha256": "c68de226490f2ff2e23c082d7442d3f32f0f0c5a3fc5be4bda2dadfde0fcf35b",
-  "file_count": 27,
+  "as_of": "2026-12-25T00:13:08Z",
+  "root_sha256": "d416ee92ecf8f6fefd4cc546095b4cda549574d3126aa181a49c511d92c9aadb",
+  "file_count": 30,
   "files": [
     {
       "path": "config/cbom_rules.yaml",
@@ -21,8 +21,8 @@
     },
     {
       "path": "kb/claims.jsonl",
-      "sha256": "00454fc6db366985afdb074e724d3027be0dc010fcaa1417ba31cefc9e98f533",
-      "size_bytes": 38339
+      "sha256": "4cdfa0ce79b675df03a693f7f7de144410943e85007bcf200b148ba1d2c3f3e4",
+      "size_bytes": 46155
     },
     {
       "path": "kb/entries/algorithms/frodokem-classic-mceliece.md",
@@ -45,9 +45,19 @@
       "size_bytes": 1926
     },
     {
+      "path": "kb/entries/compliance/cert-in-advisories.md",
+      "sha256": "dc64f90e1b84075e4bf6ffe0a48c61b25f54ecd3196dd0fa70f2ea747b70f2da",
+      "size_bytes": 2449
+    },
+    {
       "path": "kb/entries/compliance/rbi-cert-in-pqc-readiness.md",
       "sha256": "ec49ba2fe8b69fa3ab0cf8a0b4962eda618cde6fec9989071bcc9db2153c2461",
       "size_bytes": 1654
+    },
+    {
+      "path": "kb/entries/compliance/rbi-circulars-2026.md",
+      "sha256": "c47bb1c7890a7aad30ee7e1b968455012114c809d1f32b22e56375a362ae3b89",
+      "size_bytes": 7007
     },
     {
       "path": "kb/entries/implementations/boringssl-aws-lc-pqc.md",
@@ -68,6 +78,11 @@
       "path": "kb/entries/implementations/oqs-liboqs-provider.md",
       "sha256": "b6f518e8d3106bc832dc8459abfa3b13eba13d2c7f540743a847bf0003ad7144",
       "size_bytes": 2254
+    },
+    {
+      "path": "kb/entries/migration/anssi-pqc-position-paper.md",
+      "sha256": "caed31aab8b6200ca039cea1ad1ccc7bd45adb3b1fd1c65a59277564679ebaeb",
+      "size_bytes": 2304
     },
     {
       "path": "kb/entries/migration/nist-nccoe-pqc-migration-playbook.md",
@@ -131,8 +146,8 @@
     },
     {
       "path": "kb/graph.json",
-      "sha256": "c1cafcb93f810d398cb06c5fb0c0b8c9a068c598b310b412f8124eebbc6c8078",
-      "size_bytes": 8658
+      "sha256": "bc3db095b70171e326659095723a50571440c56176b4fa7d58cc770927de4137",
+      "size_bytes": 11204
     },
     {
       "path": "sources/registry.yaml",
