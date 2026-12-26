@@ -147,3 +147,120 @@ def test_seed_entries_claims_graph_and_state_integrity() -> None:
     )
     state = RalphState.model_validate(ralph_raw)
     assert state.schema_version == "1.0"
+
+
+def test_issue_11_new_entries_exist() -> None:
+    """Verify the 13 watch-detected PQC items from issue #11 are present.
+
+    This test fails without the issue #11 curation change because none of
+    these entry IDs existed on main before the PR.
+    """
+    entry_files = sorted((REPO_ROOT / "kb" / "entries").rglob("*.md"))
+    entry_ids: set[str] = set()
+    for entry_file in entry_files:
+        fm_dict = _split_frontmatter(entry_file.read_text(encoding="utf-8"))
+        entry = EntryFrontmatter.model_validate(fm_dict)
+        entry_ids.add(entry.id)
+
+    expected_entry_ids = {
+        "anssi-pqc-position-paper",
+        "cert-in-pqc-advisories-tracking",
+        "rbi-branch-authorisation-circulars-2026",
+        "rbi-fcnr-b-swap-facility-2026",
+        "rbi-rural-coop-concentration-risk-repeal-2026",
+        "rbi-rural-coop-credit-facilities-amendment-2026",
+    }
+    missing = expected_entry_ids - entry_ids
+    assert not missing, f"Missing issue #11 entry IDs: {sorted(missing)}"
+
+    # All new entries must be draft/T1 with pending snapshot status
+    for entry_file in entry_files:
+        fm_dict = _split_frontmatter(entry_file.read_text(encoding="utf-8"))
+        entry = EntryFrontmatter.model_validate(fm_dict)
+        if entry.id in expected_entry_ids:
+            assert entry.status == "draft", f"{entry.id}: expected draft status"
+            assert entry.credibility_tier == "T1", f"{entry.id}: expected T1 tier"
+            for src in entry.sources:
+                assert src.snapshot_status == "pending", (
+                    f"{entry.id}: expected pending snapshot status"
+                )
+                assert src.sha256 is None, (
+                    f"{entry.id}: pending source must not have invented sha256"
+                )
+                assert src.r2_key is None, (
+                    f"{entry.id}: pending source must not have invented r2_key"
+                )
+
+
+def test_issue_11_claims_reference_new_entries() -> None:
+    """Verify AtomicClaim records exist for the new issue #11 entries."""
+    claims_path = REPO_ROOT / "kb" / "claims.jsonl"
+    claim_lines = [
+        line
+        for line in claims_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    claim_entry_ids = {
+        json.loads(line)["entry_id"] for line in claim_lines
+    }
+    expected_entry_ids = {
+        "anssi-pqc-position-paper",
+        "cert-in-pqc-advisories-tracking",
+        "rbi-branch-authorisation-circulars-2026",
+        "rbi-fcnr-b-swap-facility-2026",
+        "rbi-rural-coop-concentration-risk-repeal-2026",
+        "rbi-rural-coop-credit-facilities-amendment-2026",
+    }
+    missing = expected_entry_ids - claim_entry_ids
+    assert not missing, f"Missing claims for entry IDs: {sorted(missing)}"
+
+
+def test_issue_11_graph_edges_reference_new_entries() -> None:
+    """Verify graph edges exist for the new issue #11 entries."""
+    graph_raw: object = json.loads(
+        (REPO_ROOT / "kb" / "graph.json").read_text(encoding="utf-8")
+    )
+    graph = GraphDocument.model_validate(graph_raw)
+    graph_edge_entry_ids = {edge.entry_id for edge in graph.edges}
+    expected_entry_ids = {
+        "anssi-pqc-position-paper",
+        "cert-in-pqc-advisories-tracking",
+        "rbi-branch-authorisation-circulars-2026",
+        "rbi-fcnr-b-swap-facility-2026",
+        "rbi-rural-coop-concentration-risk-repeal-2026",
+        "rbi-rural-coop-credit-facilities-amendment-2026",
+    }
+    missing = expected_entry_ids - graph_edge_entry_ids
+    assert not missing, f"Missing graph edges for entry IDs: {sorted(missing)}"
+
+
+def test_issue_11_queue_items_exist() -> None:
+    """Verify all 13 watch-detected queue items are in the inbox."""
+    inbox_lines = [
+        line
+        for line in (REPO_ROOT / "queue" / "inbox.jsonl").read_text(
+            encoding="utf-8"
+        ).splitlines()
+        if line.strip()
+    ]
+    assert len(inbox_lines) == 13, (
+        f"Expected 13 queue items for issue #11, got {len(inbox_lines)}"
+    )
+    queue_ids = {json.loads(line)["id"] for line in inbox_lines}
+    expected_queue_ids = {
+        "nsa-cnsa-2-0:8f1ec1d98b62",
+        "anssi-pqc:c60fb7b2efd4",
+        "cert-in-advisories:056383dd1ceb",
+        "rbi-circulars:ca4ae0cedb0d",
+        "rbi-circulars:ff73302e0994",
+        "rbi-circulars:56b6cdf25e5e",
+        "rbi-circulars:d3d9a663d938",
+        "rbi-circulars:4c49bd7713d4",
+        "rbi-circulars:901a903f22fd",
+        "rbi-circulars:ff50a2637c76",
+        "rbi-circulars:c0c2336cfe13",
+        "rbi-circulars:77eeb7bcd94e",
+        "rbi-circulars:ddb94555a4e9",
+    }
+    missing = expected_queue_ids - queue_ids
+    assert not missing, f"Missing queue item IDs: {sorted(missing)}"

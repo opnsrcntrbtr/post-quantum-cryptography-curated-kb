@@ -301,6 +301,69 @@
       "relation": "implements",
       "entry_id": "frodokem-classic-mceliece",
       "as_of": "2026-12-06"
+    },
+    {
+      "source": "anssi-pqc-position-paper",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "anssi-pqc-position-paper",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "anssi-pqc-position-paper",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "references",
+      "entry_id": "anssi-pqc-position-paper",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-branch-authorisation-circulars-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-branch-authorisation-circulars-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-fcnr-b-swap-facility-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-fcnr-b-swap-facility-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-rural-coop-concentration-risk-repeal-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-rural-coop-concentration-risk-repeal-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-rural-coop-credit-facilities-amendment-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-rural-coop-credit-facilities-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nsa-cnsa-2-0",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "nsa-cnsa-2-0",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "nsa-cnsa-2-0",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "references",
+      "entry_id": "nsa-cnsa-2-0",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "cert-in-pqc-advisories-tracking",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "cert-in-pqc-advisories-tracking",
+      "as_of": "2026-12-06"
     }
   ]
 }
