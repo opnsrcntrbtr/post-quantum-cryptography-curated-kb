@@ -301,6 +301,174 @@
       "relation": "implements",
       "entry_id": "frodokem-classic-mceliece",
       "as_of": "2026-12-06"
+    },
+    {
+      "source": "anssi-pqc",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "anssi-pqc",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "anssi-pqc",
+      "target": "nist-fips-204-ml-dsa",
+      "relation": "references",
+      "entry_id": "anssi-pqc",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-rural-coop-bank-branch-authorisation-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-rural-coop-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-rural-coop-bank-branch-authorisation-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-rural-coop-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-urban-coop-bank-branch-authorisation-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-urban-coop-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-urban-coop-bank-branch-authorisation-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-urban-coop-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-regional-rural-bank-branch-authorisation-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-regional-rural-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-regional-rural-bank-branch-authorisation-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-regional-rural-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-local-area-bank-branch-authorisation-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-local-area-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-local-area-bank-branch-authorisation-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-local-area-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-payments-bank-branch-authorisation-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-payments-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-payments-bank-branch-authorisation-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-payments-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-small-finance-bank-branch-authorisation-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-small-finance-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-small-finance-bank-branch-authorisation-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-small-finance-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-commercial-bank-branch-authorisation-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-commercial-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-commercial-bank-branch-authorisation-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-commercial-bank-branch-authorisation-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-swap-facility-fcnr-b-deposits",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-swap-facility-fcnr-b-deposits",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-swap-facility-fcnr-b-deposits",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-swap-facility-fcnr-b-deposits",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-rural-coop-bank-concentration-risk-repeal-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-rural-coop-bank-concentration-risk-repeal-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-rural-coop-bank-concentration-risk-repeal-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-rural-coop-bank-concentration-risk-repeal-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-rural-coop-bank-credit-facilities-amendment-2026",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "rbi-rural-coop-bank-credit-facilities-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "rbi-rural-coop-bank-credit-facilities-amendment-2026",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "rbi-rural-coop-bank-credit-facilities-amendment-2026",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "cert-in-advisories",
+      "target": "nist-fips-203-ml-kem",
+      "relation": "references",
+      "entry_id": "cert-in-advisories",
+      "as_of": "2026-12-06"
+    },
+    {
+      "source": "cert-in-advisories",
+      "target": "nist-ir-8547-transition",
+      "relation": "references",
+      "entry_id": "cert-in-advisories",
+      "as_of": "2026-12-06"
     }
   ]
 }

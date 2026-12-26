@@ -38,6 +38,9 @@ sources:
 
 The U.S. National Security Agency (NSA) Commercial National Security Algorithm Suite 2.0 (**CNSA 2.0**) defines the quantum-resistant cryptographic algorithms and transition deadlines for National Security Systems (NSS), and serves as an influential benchmark for regulated enterprise PQC roadmaps.
 
+- **Primary source**: https://www.nsa.gov/Cybersecurity/Post-Quantum-Cybersecurity-Resources/
+- **Source ID**: `nsa-cnsa-2-0:8f1ec1d98b62`
+
 ## Approved Algorithm Suite
 
 - **Symmetric & Hashing**: AES-256, SHA-384, SHA-512.

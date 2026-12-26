@@ -147,3 +147,95 @@ def test_seed_entries_claims_graph_and_state_integrity() -> None:
     )
     state = RalphState.model_validate(ralph_raw)
     assert state.schema_version == "1.0"
+
+
+def test_issue_11_pqc_curation_items_present() -> None:
+    """Issue #11 requires curating exactly 13 PQC watch items.
+
+    Each item must appear as an AtomicClaim in kb/claims.jsonl whose source_url
+    matches the issue's watch URL, and each corresponding entry markdown must
+    carry the issue's source ID marker (e.g. rbi-circulars:ca4ae0cedb0d).
+    Fails closed without the change.
+    """
+    import json
+
+    claims_path = REPO_ROOT / "kb" / "claims.jsonl"
+    claims = [
+        json.loads(line)
+        for line in claims_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    claim_urls = {c.get("source_url", "") for c in claims}
+
+    expected: dict[str, str] = {
+        # entry_id -> source_url from issue #11 watch
+        "nsa-cnsa-2-0": "https://www.nsa.gov/Cybersecurity/Post-Quantum-Cybersecurity-Resources/",
+        "anssi-pqc": "https://messervices.cyber.gouv.fr/guides/en-follow-position-paper-post-quantum-cryptography",
+        "rbi-rural-coop-bank-branch-authorisation-2026": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13793&Mode=0",
+        "rbi-urban-coop-bank-branch-authorisation-2026": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13792&Mode=0",
+        "rbi-regional-rural-bank-branch-authorisation-2026": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13791&Mode=0",
+        "rbi-local-area-bank-branch-authorisation-2026": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13790&Mode=0",
+        "rbi-payments-bank-branch-authorisation-2026": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13789&Mode=0",
+        "rbi-small-finance-bank-branch-authorisation-2026": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13788&Mode=0",
+        "rbi-commercial-bank-branch-authorisation-2026": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13787&Mode=0",
+        "rbi-swap-facility-fcnr-b-deposits": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13786&Mode=0",
+        "rbi-rural-coop-bank-concentration-risk-repeal-2026": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13785&Mode=0",
+        "rbi-rural-coop-bank-credit-facilities-amendment-2026": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13784&Mode=0",
+        "cert-in-advisories": "https://www.cert-in.org.in/",
+    }
+    expected_ids: dict[str, str] = {
+        "nsa-cnsa-2-0": "nsa-cnsa-2-0:8f1ec1d98b62",
+        "anssi-pqc": "anssi-pqc:c60fb7b2efd4",
+        "rbi-rural-coop-bank-branch-authorisation-2026": "rbi-circulars:ca4ae0cedb0d",
+        "rbi-urban-coop-bank-branch-authorisation-2026": "rbi-circulars:ff73302e0994",
+        "rbi-regional-rural-bank-branch-authorisation-2026": "rbi-circulars:56b6cdf25e5e",
+        "rbi-local-area-bank-branch-authorisation-2026": "rbi-circulars:d3d9a663d938",
+        "rbi-payments-bank-branch-authorisation-2026": "rbi-circulars:4c49bd7713d4",
+        "rbi-small-finance-bank-branch-authorisation-2026": "rbi-circulars:901a903f22fd",
+        "rbi-commercial-bank-branch-authorisation-2026": "rbi-circulars:ff50a2637c76",
+        "rbi-swap-facility-fcnr-b-deposits": "rbi-circulars:c0c2336cfe13",
+        "rbi-rural-coop-bank-concentration-risk-repeal-2026": "rbi-circulars:77eeb7bcd94e",
+        "rbi-rural-coop-bank-credit-facilities-amendment-2026": "rbi-circulars:ddb94555a4e9",
+        "cert-in-advisories": "cert-in-advisories:056383dd1ceb",
+    }
+
+    missing_claims = [u for u in expected.values() if u not in claim_urls]
+    assert not missing_claims, f"Issue #11: missing claims for URLs: {missing_claims}"
+
+    for entry_id, expected_url in expected.items():
+        entry_file = (
+            REPO_ROOT / "kb" / "entries" / "compliance" / f"{entry_id}.md"
+        )
+        if not entry_file.exists():
+            entry_file = REPO_ROOT / "kb" / "entries" / "standards" / f"{entry_id}.md"
+        if not entry_file.exists():
+            entry_file = REPO_ROOT / "kb" / "entries" / "migration" / f"{entry_id}.md"
+        assert entry_file.exists(), f"Issue #11: missing entry {entry_id}"
+
+        raw = entry_file.read_text(encoding="utf-8")
+        assert expected_url in raw, (
+            f"Issue #11: entry {entry_id} missing watch URL {expected_url}"
+        )
+        assert expected_ids[entry_id] in raw, (
+            f"Issue #11: entry {entry_id} missing source ID {expected_ids[entry_id]}"
+        )
+
+        # At least one claim tied to this entry must use the expected watch URL.
+        watch_claims = [
+            c
+            for c in claims
+            if c.get("entry_id") == entry_id and c["source_url"] == expected_url
+        ]
+        assert watch_claims, (
+            f"Issue #11: entry {entry_id} has no claim for watch URL {expected_url}"
+        )
+
+        frontmatter = _split_frontmatter(raw)
+        assert frontmatter.get("id") == entry_id
+        sources = cast(list[object], frontmatter.get("sources", []))
+        assert isinstance(sources, list) and len(sources) >= 1
+        first_source = cast(dict[str, object], sources[0])
+        assert first_source.get("url") == expected_url
+        assert first_source.get("sha256") is None
+        assert first_source.get("r2_key") is None
+        assert first_source.get("snapshot_status") == "pending"
