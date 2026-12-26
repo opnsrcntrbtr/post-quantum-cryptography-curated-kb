@@ -1,5 +1,20 @@
 {
   "as_of": "2026-12-06",
-  "urls": {},
+  "urls": {
+    "https://www.nsa.gov/Cybersecurity/Post-Quantum-Cybersecurity-Resources/": "nsa-cnsa-2-0:8f1ec1d98b62",
+    "https://messervices.cyber.gouv.fr/guides/en-follow-position-paper-post-quantum-cryptography": "anssi-pqc:c60fb7b2efd4",
+    "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13793&Mode=0": "rbi-circulars:ca4ae0cedb0d",
+    "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13792&Mode=0": "rbi-circulars:ff73302e0994",
+    "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13791&Mode=0": "rbi-circulars:56b6cdf25e5e",
+    "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13790&Mode=0": "rbi-circulars:d3d9a663d938",
+    "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13789&Mode=0": "rbi-circulars:4c49bd7713d4",
+    "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13788&Mode=0": "rbi-circulars:901a903f22fd",
+    "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13787&Mode=0": "rbi-circulars:ff50a2637c76",
+    "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13786&Mode=0": "rbi-circulars:c0c2336cfe13",
+    "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13785&Mode=0": "rbi-circulars:77eeb7bcd94e",
+    "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13784&Mode=0": "rbi-circulars:ddb94555a4e9",
+    "https://www.cert-in.org.in/": "cert-in-advisories:056383dd1ceb",
+    "https://www.nsa.gov/Cybersecurity/Post-Quantum-Cybersecurity-Resources/": "nsa-cnsa-2-0:8f1ec1d98b62"
+  },
   "hashes": {}
 }

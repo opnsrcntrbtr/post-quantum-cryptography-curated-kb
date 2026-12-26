@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "last_run_at": null,
-  "last_mode": null,
-  "processed_count": 0,
+  "last_run_at": "2026-12-06T00:00:00Z",
+  "last_mode": "curate",
+  "processed_count": 13,
   "rejected_count": 0,
   "active_lock": null
 }
